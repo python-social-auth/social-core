@@ -1134,11 +1134,9 @@ class OpenIdConnectSubclassEmailKeyTest(unittest.TestCase):
         "social_core.backends.cesid.CesidOpenIdConnect",
         "social_core.backends.egi_checkin.EGICheckinOpenIdConnect",
         "social_core.backends.einfracz.EInfraCZOpenIdConnect",
-        "social_core.backends.elixir.ElixirOpenIdConnect",
         "social_core.backends.globus.GlobusOpenIdConnect",
         "social_core.backends.helmholtz.HelmholtzOpenIdConnect",
         "social_core.backends.lifescience.LifeScienceOpenIdConnect",
-        "social_core.backends.lifescience_eosc.LifeScienceEoscOpenIdConnect",
         "social_core.backends.nfdi.NFDIOpenIdConnect",
         "social_core.backends.ping.PingOpenIdConnect",
     )
@@ -1162,7 +1160,6 @@ class OpenIdConnectSubclassEmailKeyTest(unittest.TestCase):
         for backend_path in (
             "social_core.backends.cesid.CesidOpenIdConnect",
             "social_core.backends.einfracz.EInfraCZOpenIdConnect",
-            "social_core.backends.elixir.ElixirOpenIdConnect",
             "social_core.backends.globus.GlobusOpenIdConnect",
             "social_core.backends.lifescience.LifeScienceOpenIdConnect",
         ):

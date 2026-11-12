@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+### Removed
+
+- Removed the ELIXIR AAI (`elixir`) and temporary Life Science Login EOSC
+  (`life_science_eosc`) OpenID Connect backends; ELIXIR AAI has been replaced
+  by Life Science Login. Replace
+  `social_core.backends.elixir.ElixirOpenIdConnect` and
+  `social_core.backends.lifescience_eosc.LifeScienceEoscOpenIdConnect` with
+  `social_core.backends.lifescience.LifeScienceOpenIdConnect` (`life_science`)
+  and follow the
+  [migration steps](https://python-social-auth.readthedocs.io/en/latest/backends/lifescience.html#migrating-from-removed-backends).
+
 ## [7.3.0](https://github.com/python-social-auth/social-core/releases/tag/7.3.0) - 2026-11-27
 
 ### Security
