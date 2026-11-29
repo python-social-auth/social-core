@@ -23,7 +23,7 @@ package-lint = [
   "twine==7.0.0"
 ]
 pylint = [
-  "pylint==4.1.4"
+  "pylint==4.1.5"
 ]
 types = [
   "mypy==2.4.1",
