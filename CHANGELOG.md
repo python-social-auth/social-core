@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Add a 4O2 OAuth2 backend with S256 PKCE and pairwise subject identifiers.
+
 ### Removed
 
 - Removed the ELIXIR AAI (`elixir`) and temporary Life Science Login EOSC
