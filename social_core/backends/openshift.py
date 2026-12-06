@@ -27,11 +27,12 @@ class OpenshiftOAuth2(BaseOAuth2[ResponseT_co]):
     def get_user_id(self, details, response):
         return self.get_user_id_from_sources(response.get("metadata"), details)
 
-    def get_user_details(self, response):
+    def get_user_details(self, response: dict[str, Any]) -> dict[str, Any]:
         """Return user details from openshift account"""
-        username = response["metadata"]["name"]
-        email = response["metadata"]["name"]
-        return {"username": username, "email": email}
+        details = {"username": response["metadata"]["name"]}
+        if email := response.get("email"):
+            details["email"] = email
+        return details
 
     def user_data(self, access_token: str, *args, **kwargs) -> dict[str, Any] | None:
         """Loads user data from service"""

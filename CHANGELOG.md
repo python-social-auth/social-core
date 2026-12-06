@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Do not copy the OpenShift `metadata.name` login into the user's email address;
+  preserve an explicit top-level `email` response field instead. Review email
+  allowlists before upgrading: an email-shaped login name no longer satisfies
+  them as a provider-supplied email address.
+
 ### Removed
 
 - Removed the ELIXIR AAI (`elixir`) and temporary Life Science Login EOSC
