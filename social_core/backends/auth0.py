@@ -3,6 +3,8 @@ Auth0 implementation based on:
 https://auth0.com/docs/quickstart/webapp/django/01-login
 """
 
+from typing import Any
+
 import jwt
 
 from social_core.backends.base import ResponseT_co
@@ -37,6 +39,9 @@ class Auth0OAuth2(BaseOAuth2[ResponseT_co]):
     def get_user_id(self, details, response):
         """Return current user id."""
         return self.get_user_id_from_sources(details)
+
+    def get_email_verified(self, response: Any) -> bool:
+        return self.get_user_details(response).get("email_verified") is True
 
     @cache(ttl=86400)
     def get_jwks_keys_for_uri(self, uri: str) -> list[jwt.PyJWK]:

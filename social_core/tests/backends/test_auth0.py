@@ -8,8 +8,13 @@ import responses
 from cryptography.hazmat.primitives.asymmetric import rsa
 from jwt.algorithms import RSAAlgorithm
 
-from social_core.exceptions import AuthProviderError, AuthResponseError
+from social_core.exceptions import (
+    AuthPolicyError,
+    AuthProviderError,
+    AuthResponseError,
+)
 from social_core.tests.exception_helpers import assert_auth_error
+from social_core.tests.models import User
 from social_core.utils import get_querystring
 
 from .oauth import BaseAuthUrlTestMixin, OAuth2Test
@@ -488,3 +493,66 @@ class Auth0OAuth2Test(OAuth2Test, BaseAuthUrlTestMixin):
 
     def test_partial_pipeline(self) -> None:
         self.do_partial_pipeline()
+
+    def set_id_token_claims(self, **claims: object) -> None:
+        token = self.token_response()
+        payload = jwt.decode(token["id_token"], options={"verify_signature": False})
+        payload.update(claims)
+        token["id_token"] = jwt.encode(
+            payload, jwt.PyJWK(JWK_KEY).key, algorithm="RS256"
+        )
+        self.access_token_body = json.dumps(token)
+
+    def test_login_with_verified_email_and_whitelist(self) -> None:
+        self.strategy.set_settings(
+            {f"SOCIAL_AUTH_{self.name}_WHITELISTED_DOMAINS": ["auth0.com"]}
+        )
+        self.set_id_token_claims(email_verified=True)
+        self.do_login()
+
+    def test_login_with_unverified_email_without_whitelist(self) -> None:
+        self.set_id_token_claims(email_verified=False)
+        self.do_login()
+
+    def test_unverified_email_denied_with_whitelist(self) -> None:
+        responses.add(responses.GET, self.jwks_url, json={"keys": [JWK_PUBLIC_KEY]})
+        whitelists: tuple[tuple[str, str], ...] = (
+            (f"SOCIAL_AUTH_{self.name}_WHITELISTED_DOMAINS", "auth0.com"),
+            (f"SOCIAL_AUTH_{self.name}_WHITELISTED_EMAILS", "foobar@auth0.com"),
+        )
+        for setting, value in whitelists:
+            self.strategy.set_settings({setting: [value]})
+            for email_verified in (False, None, "true", 1):
+                with self.subTest(setting=setting, email_verified=email_verified):
+                    self.set_id_token_claims(email_verified=email_verified)
+                    response = self.token_response()
+                    details = self.backend.get_user_details(response)
+                    self.assertFalse(self.backend.auth_allowed(response, details))
+            self.set_id_token_claims(email_verified=True)
+            response = self.token_response()
+            details = self.backend.get_user_details(response)
+            self.assertTrue(self.backend.auth_allowed(response, details))
+            self.strategy.set_settings({setting: []})
+
+    def test_login_with_unverified_email_denied_with_whitelist(self) -> None:
+        self.strategy.set_settings(
+            {f"SOCIAL_AUTH_{self.name}_WHITELISTED_DOMAINS": ["auth0.com"]}
+        )
+        self.set_id_token_claims(email_verified=False)
+
+        with self.assertRaises(AuthPolicyError) as caught:
+            self.do_login()
+
+        self.assertEqual(caught.exception.code, "authentication_disallowed")
+        self.assertEqual(caught.exception.stage, "pipeline")
+        self.assertFalse(User.cache)
+
+    def test_login_without_email_verified_denied_with_whitelist(self) -> None:
+        self.strategy.set_settings(
+            {f"SOCIAL_AUTH_{self.name}_WHITELISTED_DOMAINS": ["auth0.com"]}
+        )
+
+        with self.assertRaises(AuthPolicyError):
+            self.do_login()
+
+        self.assertFalse(User.cache)
