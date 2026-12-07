@@ -197,6 +197,35 @@ class GithubEnterpriseOrganizationOAuth2FailTest(GithubEnterpriseOAuth2Test):
         "social_core.backends.github_enterprise.GithubEnterpriseOrganizationOAuth2"
     )
 
+    def test_direct_token_checks_enterprise_client_then_membership(self) -> None:
+        self.strategy.set_settings(
+            {
+                "SOCIAL_AUTH_GITHUB_ENTERPRISE_ORG_API_URL": "https://www.example.com/api/v3",
+                "SOCIAL_AUTH_GITHUB_ENTERPRISE_ORG_NAME": "foobar",
+            }
+        )
+        token_check_url = "https://www.example.com/api/v3/applications/a-key/token"
+        membership_url = "https://www.example.com/api/v3/orgs/foobar/members/foobar"
+        responses.add(
+            responses.POST, token_check_url, json={"app": {"client_id": "a-key"}}
+        )
+        responses.add(
+            responses.GET,
+            self.user_data_url,
+            body=self.user_data_body,
+            content_type=self.user_data_content_type,
+        )
+        responses.add(responses.GET, membership_url, status=404)
+
+        with self.assertRaises(AuthPolicyError) as caught:
+            self.backend.do_auth("foobar")
+
+        self.assertEqual(caught.exception.code, "membership_required")
+        self.assertEqual(
+            [call.request.url for call in responses.calls],
+            [token_check_url, self.user_data_url, membership_url],
+        )
+
     def auth_handlers(self, start_url):
         url = "https://www.example.com/api/v3/orgs/foobar/members/foobar"
         responses.add(

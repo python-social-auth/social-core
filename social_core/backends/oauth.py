@@ -721,6 +721,14 @@ class BaseOAuth2(OAuthAuth[ResponseT_co]):
             method=self.ACCESS_TOKEN_METHOD,
         )
         access_token = self.get_access_token(response)
+        return self._do_auth_with_exchanged_token(
+            access_token, *args, response=response, **kwargs
+        )
+
+    def _do_auth_with_exchanged_token(
+        self, access_token: str, *args: Any, response: dict[str, Any], **kwargs: Any
+    ) -> UserProtocol | ResponseT_co | None:
+        """Authenticate with a token from this callback's code exchange."""
         return self.do_auth(access_token, *args, response=response, **kwargs)
 
     def get_access_token(self, response: dict[str, Any]) -> str:
