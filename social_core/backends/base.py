@@ -454,7 +454,7 @@ class BaseAuth(Generic[ResponseT_co]):
         """
         out = kwargs.copy()
         out.setdefault("strategy", self.strategy)
-        out.setdefault("backend", out.pop(self.name, None) or self)
+        out.setdefault("backend", self)
         out.pop("request", None)
         out.setdefault("details", {})
 

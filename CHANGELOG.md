@@ -34,6 +34,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   and follow the
   [migration steps](https://python-social-auth.readthedocs.io/en/latest/backends/lifescience.html#migrating-from-removed-backends).
 
+### Fixed
+
+- Keep pipeline values whose name matches the backend name, such as the
+  `username` produced by `get_username` for the username backend, when a
+  partial pipeline resumes.
+
 ## [7.3.0](https://github.com/python-social-auth/social-core/releases/tag/7.3.0) - 2026-11-27
 
 ### Security
