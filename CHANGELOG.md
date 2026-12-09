@@ -13,6 +13,13 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   to be issued to the configured OAuth client.
   [GHSA-x5pv-rhr4-f8h7](https://github.com/python-social-auth/social-core/security/advisories/GHSA-x5pv-rhr4-f8h7)
 
+### Added
+
+- Add the openSUSE OpenID Connect backend (`opensuse-oidc`) for applications
+  registered with SUSEID. As openSUSE retires its public OpenID 2.0 service,
+  deployments using `opensuse` can move to `opensuse-oidc` and follow the
+  [account migration steps](https://python-social-auth.readthedocs.io/en/latest/backends/suse.html#migrating-existing-accounts).
+
 ### Removed
 
 - Removed the ELIXIR AAI (`elixir`) and temporary Life Science Login EOSC

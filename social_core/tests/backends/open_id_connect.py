@@ -59,6 +59,7 @@ class OpenIdConnectTest(
     client_secret = "a-secret-key"
     issuer: str  # id_token issuer
     openid_config_body: str
+    signing_key = JWK_KEY
     key: dict[str, str]
     allow_invalid_at_hash = False
     skip_invalid_at_hash = False
@@ -74,8 +75,8 @@ class OpenIdConnectTest(
             self.skipTest("base class")
         super().setUp()
         self.access_token_kwargs = {}
-        self.key = JWK_KEY.copy()
-        self.public_key = JWK_PUBLIC_KEY.copy()
+        self.key = self.signing_key.copy()
+        self.public_key = {key: value for key, value in self.key.items() if key != "d"}
 
         assert self.openid_config_body, "openid_config_body must be set"
 
@@ -187,7 +188,9 @@ class OpenIdConnectTest(
         if at_hash is not None:
             id_token["at_hash"] = at_hash
         elif access_token is not None:
-            id_token["at_hash"] = OpenIdConnectAuth.calc_at_hash(access_token, "RS256")
+            id_token["at_hash"] = OpenIdConnectAuth.calc_at_hash(
+                access_token, self.key["alg"]
+            )
         for claim in exclude_claims:
             id_token.pop(claim)
 
@@ -196,7 +199,7 @@ class OpenIdConnectTest(
             key=jwt.PyJWK(
                 dict(self.key, iat=timegm(issue_datetime.timetuple()), nonce=nonce)
             ).key,
-            algorithm="RS256",
+            algorithm=self.key["alg"],
             headers={"kid": kid} if kid else None,
         )
 
