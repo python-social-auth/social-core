@@ -30,7 +30,7 @@ class OpenshiftOAuth2(BaseOAuth2[ResponseT_co]):
     def get_user_details(self, response: dict[str, Any]) -> dict[str, Any]:
         """Return user details from openshift account"""
         details = {"username": response["metadata"]["name"]}
-        if email := response.get("email"):
+        if (email := response.get("email")) is not None:
             details["email"] = email
         return details
 
