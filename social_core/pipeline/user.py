@@ -147,6 +147,7 @@ def user_details(
             "active",
             "verified",
             "email_verified",
+            "confirmed_email",
             "created_at",
             "is_staff",
             "is_superuser",
