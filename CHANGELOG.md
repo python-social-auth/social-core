@@ -39,6 +39,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - Keep pipeline values whose name matches the backend name, such as the
   `username` produced by `get_username` for the username backend, when a
   partial pipeline resumes.
+- Raise `AuthCredentialError` instead of `AuthConfigurationError` when Google's
+  userinfo endpoint rejects the access token with a 401 `invalid_request`
+  ("Invalid Credentials"), so applications handle it as a failed login rather
+  than a broken integration.
 
 ## [7.3.0](https://github.com/python-social-auth/social-core/releases/tag/7.3.0) - 2026-11-27
 

@@ -8,7 +8,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Literal
 
 from social_core.backends.base import BaseAuth, ResponseT_co
-from social_core.exceptions import AuthConfigurationError, AuthResponseError
+from social_core.exceptions import (
+    AuthConfigurationError,
+    AuthCredentialError,
+    AuthResponseError,
+    ErrorStage,
+    SocialAuthBaseException,
+)
 from social_core.utils import constant_time_compare
 
 from .oauth import BaseOAuth1, BaseOAuth2
@@ -89,6 +95,38 @@ class BaseGoogleOAuth2API(BaseGoogleAuth[ResponseT_co]):
         )
         self.validate_email_verified(response)
         return response
+
+    def get_provider_error(
+        self,
+        data: object,
+        *,
+        stage: ErrorStage = "callback",
+        status_code: int | None = None,
+        retry_after: str | None = None,
+    ) -> SocialAuthBaseException | None:
+        error = super().get_provider_error(
+            data, stage=stage, status_code=status_code, retry_after=retry_after
+        )
+        # Google's userinfo endpoint rejects an access token with a 401
+        # invalid_request "Invalid Credentials" instead of RFC 6750's
+        # invalid_token, which provider_error reads as a configuration error,
+        # so the status decides there.
+        if not (
+            stage == "user_info"
+            and status_code == 401
+            and isinstance(error, AuthConfigurationError)
+            and error.provider_code == "invalid_request"
+        ):
+            return error
+        return AuthCredentialError(
+            self,
+            error.detail,
+            source="provider_response",
+            stage=stage,
+            provider_code=error.provider_code,
+            status_code=status_code,
+            retry_after=retry_after,
+        )
 
     def revoke_token_params(self, token, uid):
         return {"token": token}
