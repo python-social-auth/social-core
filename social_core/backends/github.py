@@ -3,18 +3,32 @@ Github OAuth2 backend, docs at:
     https://python-social-auth.readthedocs.io/en/latest/backends/github.html
 """
 
-from typing import Any
-from urllib.parse import urljoin
+from __future__ import annotations
+
+from contextvars import ContextVar
+from typing import TYPE_CHECKING, Any
+from urllib.parse import quote, urljoin
 
 from social_core.backends.base import ResponseT_co
 from social_core.exceptions import (
+    AuthConfigurationError,
+    AuthInputError,
     AuthPolicyError,
     AuthProviderError,
     AuthResponseError,
     SocialAuthBaseException,
 )
+from social_core.utils import constant_time_compare
 
 from .oauth import BaseOAuth2
+
+if TYPE_CHECKING:
+    from social_core.storage import UserProtocol
+
+
+_exchanged_token: ContextVar[tuple[object, str] | None] = ContextVar(
+    "github_exchanged_token", default=None
+)
 
 
 class GithubOAuth2(BaseOAuth2[ResponseT_co]):
@@ -38,6 +52,66 @@ class GithubOAuth2(BaseOAuth2[ResponseT_co]):
 
     def api_url(self) -> str:
         return self.API_URL
+
+    def _do_auth_with_exchanged_token(
+        self, access_token: str, *args: Any, response: dict[str, Any], **kwargs: Any
+    ) -> UserProtocol | ResponseT_co | None:
+        # Scope the exchange to this callback independently of caller-supplied data.
+        marker = _exchanged_token.set((self, access_token))
+        try:
+            return super()._do_auth_with_exchanged_token(
+                access_token, *args, response=response, **kwargs
+            )
+        finally:
+            _exchanged_token.reset(marker)
+
+    def do_auth(
+        self, access_token: str, *args: Any, **kwargs: Any
+    ) -> UserProtocol | ResponseT_co | None:
+        if not isinstance(access_token, str) or not access_token:
+            raise AuthInputError(
+                self, parameter="access_token", stage="token_validation"
+            )
+
+        exchanged = _exchanged_token.get()
+        if (
+            exchanged is not None
+            and exchanged[0] is self
+            and constant_time_compare(exchanged[1], access_token)
+        ):
+            _exchanged_token.set(None)
+        else:
+            self._validate_token_audience(access_token)
+        return super().do_auth(access_token, *args, **kwargs)
+
+    def _validate_token_audience(self, access_token: str) -> None:
+        client_id, client_secret = self.get_key_and_secret()
+        for setting, value in (("KEY", client_id), ("SECRET", client_secret)):
+            if not isinstance(value, str) or not value:
+                raise AuthConfigurationError(
+                    self,
+                    code="missing_setting" if not value else "invalid_setting",
+                    parameter=setting,
+                    stage="token_validation",
+                )
+
+        token_info = self.get_json(
+            urljoin(self.api_url(), f"applications/{quote(client_id, safe='')}/token"),
+            method="POST",
+            auth=(client_id, client_secret),
+            headers={"Accept": "application/vnd.github+json"},
+            json={"access_token": access_token},
+            stage="token_validation",
+        )
+        app = token_info.get("app") if isinstance(token_info, dict) else None
+        audience = app.get("client_id") if isinstance(app, dict) else None
+        if not isinstance(audience, str) or audience != client_id:
+            raise AuthResponseError(
+                self,
+                code="missing_claim" if audience is None else "invalid_claim",
+                claim="app.client_id",
+                stage="token_validation",
+            )
 
     def get_user_details(self, response):
         """Return user details from Github account"""

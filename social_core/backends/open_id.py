@@ -89,6 +89,11 @@ def _pape_now() -> int:
     return int(time.time())
 
 
+def _state_now() -> int:
+    """Read the callback state clock through a private, testable binding."""
+    return int(time.time())
+
+
 def _is_https_url(url: object) -> bool:
     if not isinstance(url, str) or not url or has_unsafe_url_characters(url):
         return False
@@ -245,6 +250,7 @@ class OpenIdAuth(BaseAuth[ResponseT_co]):
     URL: str | None = None
     USERNAME_KEY = "username"
     PROTOCOL_ID_KEY = "identity_url"
+    STATE_LIFETIME = 1800
 
     _consumer = None
 
@@ -674,13 +680,42 @@ class OpenIdAuth(BaseAuth[ResponseT_co]):
             self.get_return_to(), {"redirect_state": self.create_state()}
         )
 
+    def _state_lifetime(self) -> int:
+        lifetime = self.setting("STATE_LIFETIME", self.STATE_LIFETIME)
+        if isinstance(lifetime, bool) or not isinstance(lifetime, int) or lifetime <= 0:
+            raise AuthConfigurationError(
+                self, parameter="STATE_LIFETIME", code="invalid_setting", stage="begin"
+            )
+        return lifetime
+
+    def _state_issued_key(self) -> str:
+        return f"{self.name}_state_issued"
+
+    def prepare_auth(self, user: UserProtocol | None = None) -> None:
+        super().prepare_auth(user)
+        if self.ASSOCIATION_ONLY:
+            self._state_lifetime()
+            self.strategy.session_set(self._state_issued_key(), _state_now())
+
     def create_state(self) -> str:
         """Bind the next positive assertion to this browser's OpenID login."""
         if self.ASSOCIATION_ONLY:
             return self.get_association_state()
+        self._state_lifetime()
         state = self.strategy.random_string(32)
         self.strategy.session_set(f"{self.name}_state", state)
+        self.strategy.session_set(self._state_issued_key(), _state_now())
         return state
+
+    def _validate_state_age(self, issued: object) -> None:
+        """Reject callback state that is missing its issue time or has expired."""
+        if isinstance(issued, bool) or not isinstance(issued, int):
+            raise AuthSessionError(
+                self, "state", code="session_context_missing", stage="callback"
+            )
+        now = _state_now()
+        if issued > now or now - issued > self._state_lifetime():
+            raise AuthSessionError(self, code="state_mismatch", stage="callback")
 
     def answers_pending_request(self, data: dict[str, Any]) -> bool:
         state = data.get("redirect_state")
@@ -697,8 +732,12 @@ class OpenIdAuth(BaseAuth[ResponseT_co]):
     def validate_state(self, user: UserProtocol | None = None) -> None:
         """Require the verified return URL's state in the initiating session."""
         request_state = self.data.get("redirect_state")
+        issued_key = self._state_issued_key()
         if self.ASSOCIATION_ONLY:
+            issued = self.strategy.session_get(issued_key)
             self.validate_association_state(request_state, user)
+            self.strategy.session_pop(issued_key)
+            self._validate_state_age(issued)
             return
         if not isinstance(request_state, str) or not request_state:
             raise AuthInputError(
@@ -715,7 +754,12 @@ class OpenIdAuth(BaseAuth[ResponseT_co]):
             )
         if not constant_time_compare(request_state, session_state):
             raise AuthSessionError(self, code="state_mismatch", stage="callback")
+        issued = self.strategy.session_get(issued_key)
+        # Consume the state before judging its age so it is single-use even
+        # when it has expired.
         self.strategy.session_pop(name)
+        self.strategy.session_pop(issued_key)
+        self._validate_state_age(issued)
 
     def auth_url(self):
         """Return auth URL returned by service"""

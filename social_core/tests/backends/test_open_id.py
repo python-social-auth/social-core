@@ -63,6 +63,7 @@ if TYPE_CHECKING:
 
 VERIFIED_RESPONSE_KEY = "_openid_verified_response"
 BACKEND_SESSION_KEY = "_social_auth_backend"
+STATE_CLOCK = "social_core.backends.open_id._state_now"
 LEGACY_SESSION_ID_FIELD = "psa_session_id"
 IDENTITY = "http://foobar.livejournal.com/"
 DEPARTMENT = "https://example.com/attributes/department"
@@ -517,6 +518,114 @@ class OpenIdPartialTest(BaseBackendTest[OpenIdAuth]):
         with assert_auth_error(self, AuthSessionError, "session_context_missing"):
             self.backend.validate_state()
         self.assertEqual(self.backend.data["redirect_state"], state)
+
+    def test_fresh_callback_state_is_accepted_within_lifetime(self) -> None:
+        for age in (0, 1799, 1800):
+            with self.subTest(age=age):
+                with patch(STATE_CLOCK, return_value=10_000):
+                    self.bind_callback()
+                with patch(STATE_CLOCK, return_value=10_000 + age):
+                    self.backend.validate_state()
+                self.assertIsNone(self.strategy.session_get("openid_state"))
+
+    def test_expired_callback_state_is_rejected_and_consumed(self) -> None:
+        with patch(STATE_CLOCK, return_value=10_000):
+            self.bind_callback()
+        with (
+            patch(STATE_CLOCK, return_value=10_000 + 1801),
+            assert_auth_error(self, AuthSessionError, "state_mismatch"),
+        ):
+            self.backend.validate_state()
+        self.assertIsNone(self.strategy.session_get("openid_state"))
+        with assert_auth_error(self, AuthSessionError, "session_context_missing"):
+            self.backend.validate_state()
+
+    def test_callback_state_lifetime_is_configurable(self) -> None:
+        self.strategy.set_settings({"SOCIAL_AUTH_OPENID_STATE_LIFETIME": 60})
+        with patch(STATE_CLOCK, return_value=10_000):
+            self.bind_callback()
+        with patch(STATE_CLOCK, return_value=10_060):
+            self.backend.validate_state()
+        with patch(STATE_CLOCK, return_value=10_000):
+            self.bind_callback()
+        with (
+            patch(STATE_CLOCK, return_value=10_061),
+            assert_auth_error(self, AuthSessionError, "state_mismatch"),
+        ):
+            self.backend.validate_state()
+
+    def test_invalid_callback_state_lifetime_is_rejected(self) -> None:
+        for value in (0, -1, True, "1800", 1.5):
+            with self.subTest(value=value):
+                self.strategy.set_settings({"SOCIAL_AUTH_OPENID_STATE_LIFETIME": value})
+                with assert_auth_error(self, AuthConfigurationError, "invalid_setting"):
+                    self.backend.create_state()
+                with (
+                    patch.object(self.backend, "ASSOCIATION_ONLY", True),
+                    assert_auth_error(self, AuthConfigurationError, "invalid_setting"),
+                ):
+                    self.backend.prepare_auth(User("existing"))
+
+    def test_callback_state_requires_valid_issue_time(self) -> None:
+        for issued, code in (
+            (None, "session_context_missing"),
+            (True, "session_context_missing"),
+            ("10000", "session_context_missing"),
+            (10_000.0, "session_context_missing"),
+            (10_001, "state_mismatch"),
+        ):
+            with self.subTest(issued=issued):
+                with patch(STATE_CLOCK, return_value=10_000):
+                    self.bind_callback()
+                    if issued is None:
+                        self.strategy.session_pop("openid_state_issued")
+                    else:
+                        self.strategy.session_set("openid_state_issued", issued)
+                    with assert_auth_error(self, AuthSessionError, code):
+                        self.backend.validate_state()
+                self.assertIsNone(self.strategy.session_get("openid_state"))
+
+    def test_foreign_callback_does_not_consume_or_expire_pending_state(self) -> None:
+        with patch(STATE_CLOCK, return_value=10_000):
+            state = self.bind_callback()
+        self.strategy.set_request_data(
+            {"redirect_state": "attacker-state"}, self.backend
+        )
+        with (
+            patch(STATE_CLOCK, return_value=10_000 + 5000),
+            assert_auth_error(self, AuthSessionError, "state_mismatch"),
+        ):
+            self.backend.validate_state()
+        self.assertEqual(self.strategy.session_get("openid_state"), state)
+        self.assertEqual(self.strategy.session_get("openid_state_issued"), 10_000)
+
+    def test_callback_state_is_single_use_after_success(self) -> None:
+        with patch(STATE_CLOCK, return_value=10_000):
+            self.bind_callback()
+            self.backend.validate_state()
+            self.assertIsNone(self.strategy.session_get("openid_state_issued"))
+            with assert_auth_error(self, AuthSessionError, "session_context_missing"):
+                self.backend.validate_state()
+
+    def test_association_only_state_expires(self) -> None:
+        user = User("existing")
+        for age, code in ((1800, None), (1801, "state_mismatch")):
+            with (
+                self.subTest(age=age),
+                patch.object(self.backend, "ASSOCIATION_ONLY", True),
+            ):
+                with patch(STATE_CLOCK, return_value=10_000):
+                    self.backend.prepare_auth(user)
+                state = self.backend.create_state()
+                self.strategy.set_request_data({"redirect_state": state}, self.backend)
+                with patch(STATE_CLOCK, return_value=10_000 + age):
+                    if code:
+                        with assert_auth_error(self, AuthSessionError, code):
+                            self.backend.validate_state(user)
+                    else:
+                        self.backend.validate_state(user)
+                self.assertIsNone(self.strategy.session_get("openid_state"))
+                self.assertIsNone(self.strategy.session_get("openid_state_issued"))
 
     def test_association_only_state_is_bound_to_user(self) -> None:
         response = self.verified_response()

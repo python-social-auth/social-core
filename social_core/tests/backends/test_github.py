@@ -1,16 +1,23 @@
+import base64
 import json
 from typing import Any, cast
 from unittest import TestCase
+from unittest.mock import patch
 
 import responses
+from responses import matchers
 
 from social_core.exceptions import (
     AuthCanceled,
+    AuthConfigurationError,
     AuthCredentialError,
     AuthInputError,
     AuthPolicyError,
+    AuthProviderError,
+    AuthResponseError,
     AuthSessionError,
 )
+from social_core.tests.models import TestUserSocialAuth, User
 from social_core.utils import get_querystring, parse_qs
 
 from .oauth import BaseAuthUrlTestMixin, OAuth2StateTestMixin, OAuth2Test
@@ -123,6 +130,168 @@ class GithubOAuth2Test(OAuth2Test, BaseAuthUrlTestMixin):
     def test_refresh_token(self) -> None:
         _user, social = self.do_refresh_token()
         self.assertEqual(social.extra_data["access_token"], "foobar-new-token")
+
+
+class GithubDirectTokenTest(OAuth2Test):
+    backend_path = GithubOAuth2Test.backend_path
+    user_data_url = GithubOAuth2Test.user_data_url
+    user_data_body = GithubOAuth2Test.user_data_body
+    access_token_body = GithubOAuth2Test.access_token_body
+    token_check_url = "https://api.github.com/applications/a-key/token"
+
+    def test_direct_token_signs_in_linked_user(self) -> None:
+        user = User("linked-user")
+        TestUserSocialAuth(user, "github", "1", id_key="id")
+        credentials = base64.b64encode(b"a-key:a-secret-key").decode()
+        responses.add(
+            responses.POST,
+            self.token_check_url,
+            json={"app": {"client_id": "a-key"}},
+            match=[
+                matchers.header_matcher({"Authorization": f"Basic {credentials}"}),
+                matchers.json_params_matcher({"access_token": "foobar"}),
+            ],
+        )
+        responses.add(
+            responses.GET,
+            self.user_data_url,
+            body=self.user_data_body,
+            content_type=self.user_data_content_type,
+        )
+
+        self.assertIs(self.backend.do_auth("foobar"), user)
+        self.assertEqual(
+            [call.request.url for call in responses.calls],
+            [self.token_check_url, self.user_data_url],
+        )
+
+    def test_unverified_client_stops_before_profile_lookup(self) -> None:
+        for token_info, error_code in (
+            ({"app": {"client_id": "another-client"}}, "invalid_claim"),
+            ({"app": {"client_id": ["a-key"]}}, "invalid_claim"),
+            ({"app": {}}, "missing_claim"),
+            ({"app": "a-key"}, "missing_claim"),
+        ):
+            with self.subTest(token_info=token_info):
+                responses.reset()
+                responses.add(responses.POST, self.token_check_url, json=token_info)
+                with (
+                    patch.object(self.strategy, "authenticate") as authenticate,
+                    self.assertRaises(AuthResponseError) as caught,
+                ):
+                    self.backend.do_auth("foobar", response={"access_token": "foobar"})
+
+                self.assertEqual(caught.exception.code, error_code)
+                self.assertEqual(caught.exception.claim, "app.client_id")
+                self.assertEqual(caught.exception.stage, "token_validation")
+                self.assertEqual(
+                    [call.request.url for call in responses.calls],
+                    [self.token_check_url],
+                )
+                authenticate.assert_not_called()
+
+    def test_token_check_http_errors_stop_before_profile_lookup(self) -> None:
+        for status in (404, 503):
+            with self.subTest(status=status):
+                responses.reset()
+                responses.add(responses.POST, self.token_check_url, status=status)
+                with (
+                    patch.object(self.strategy, "authenticate") as authenticate,
+                    self.assertRaises(AuthProviderError) as caught,
+                ):
+                    self.backend.do_auth("foobar")
+
+                self.assertEqual(caught.exception.status_code, status)
+                self.assertEqual(caught.exception.stage, "token_validation")
+                self.assertEqual(
+                    [call.request.url for call in responses.calls],
+                    [self.token_check_url],
+                )
+                authenticate.assert_not_called()
+
+    def test_invalid_direct_token_fails_without_network_request(self) -> None:
+        for token in ("", None, 123):
+            with self.subTest(token=token), self.assertRaises(AuthInputError) as caught:
+                self.backend.do_auth(token)
+            self.assertEqual(caught.exception.parameter, "access_token")
+            self.assertEqual(caught.exception.stage, "token_validation")
+        self.assertEqual(len(responses.calls), 0)
+
+    def test_missing_client_credentials_fail_without_network_request(self) -> None:
+        for key in ("KEY", "SECRET"):
+            with self.subTest(key=key):
+                self.strategy.set_settings({f"SOCIAL_AUTH_GITHUB_{key}": ""})
+                with self.assertRaises(AuthConfigurationError) as caught:
+                    self.backend.do_auth("foobar")
+                self.assertEqual(caught.exception.parameter, key)
+                self.assertEqual(caught.exception.stage, "token_validation")
+                self.strategy.set_settings(self.extra_settings())
+        self.assertEqual(len(responses.calls), 0)
+
+    def test_direct_call_checks_token_after_browser_callback(self) -> None:
+        for profile_status in (200, 503):
+            with self.subTest(profile_status=profile_status):
+                responses.reset()
+                start_url = self.backend.start().url
+                self.strategy.set_request_data(
+                    {"code": "code", "state": get_querystring(start_url)["state"]},
+                    self.backend,
+                )
+                self.pre_complete_callback(start_url)
+                responses.add(
+                    responses.GET,
+                    self.user_data_url,
+                    status=profile_status,
+                    body=self.user_data_body,
+                    content_type=self.user_data_content_type,
+                )
+
+                if profile_status == 200:
+                    self.assertEqual(self.backend.complete().username, "foobar")
+                else:
+                    with self.assertRaises(AuthProviderError) as callback_error:
+                        self.backend.complete()
+                    self.assertEqual(callback_error.exception.stage, "user_info")
+
+                responses.add(responses.POST, self.token_check_url, status=404)
+                with self.assertRaises(AuthProviderError) as direct_error:
+                    self.backend.do_auth("foobar")
+                self.assertEqual(direct_error.exception.stage, "token_validation")
+                self.assertEqual(
+                    [call.request.url for call in responses.calls],
+                    [
+                        self.backend.access_token_url(),
+                        self.user_data_url,
+                        self.token_check_url,
+                    ],
+                )
+
+    def test_pipeline_cannot_reuse_callback_token_exemption(self) -> None:
+        start_url = self.backend.start().url
+        self.strategy.set_request_data(
+            {"code": "code", "state": get_querystring(start_url)["state"]}, self.backend
+        )
+        self.pre_complete_callback(start_url)
+        responses.add(
+            responses.GET,
+            self.user_data_url,
+            body=self.user_data_body,
+            content_type=self.user_data_content_type,
+        )
+        responses.add(responses.POST, self.token_check_url, status=404)
+
+        def authenticate(*args, **kwargs):
+            with self.assertRaises(AuthProviderError) as caught:
+                self.backend.do_auth("foobar")
+            self.assertEqual(caught.exception.stage, "token_validation")
+
+        with patch.object(
+            self.strategy, "authenticate", side_effect=authenticate
+        ) as pipeline:
+            self.backend.complete()
+
+        pipeline.assert_called_once()
+        self.assertEqual(responses.calls[-1].request.url, self.token_check_url)
 
 
 class GithubAppAuthTest(GithubOAuth2Test, OAuth2StateTestMixin):
