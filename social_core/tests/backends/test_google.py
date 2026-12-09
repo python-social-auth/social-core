@@ -12,6 +12,7 @@ import responses
 from social_core.actions import do_disconnect
 from social_core.exceptions import (
     AuthConfigurationError,
+    AuthCredentialError,
     AuthResponseError,
     AuthSessionError,
 )
@@ -148,6 +149,40 @@ class GoogleOAuth2Test(
         self.assertEqual(last_request.method, "GET")
         self.assertEqual(self.user_data_url, last_request.url)
         self.assertEqual(last_request.headers["Authorization"], "Bearer foobar")
+
+    def _complete_with_rejected_request(self, token_status: int, user_status: int):
+        self.access_token_status = token_status
+        rejection = {
+            "error": "invalid_request",
+            "error_description": "Invalid Credentials",
+        }
+        if token_status != 200:
+            self.access_token_body = json.dumps(rejection)
+        start_url = self.backend.start().url
+        self.pre_complete_callback(start_url)
+        responses.add(
+            responses.GET, self.user_data_url, status=user_status, json=rejection
+        )
+        self.strategy.set_request_data(
+            {"code": "foobar", "state": get_querystring(start_url)["state"]},
+            self.backend,
+        )
+        self.backend.complete()
+
+    def test_access_token_rejected_by_userinfo_is_a_credential_error(self) -> None:
+        with self.assertRaises(AuthCredentialError) as caught:
+            self._complete_with_rejected_request(token_status=200, user_status=401)
+        self.assertEqual(caught.exception.code, "credential_rejected")
+        self.assertEqual(caught.exception.stage, "user_info")
+        self.assertEqual(caught.exception.status_code, 401)
+        self.assertEqual(caught.exception.provider_code, "invalid_request")
+
+    def test_invalid_request_at_token_exchange_stays_a_configuration_error(
+        self,
+    ) -> None:
+        with self.assertRaises(AuthConfigurationError) as caught:
+            self._complete_with_rejected_request(token_status=400, user_status=401)
+        self.assertEqual(caught.exception.stage, "token_exchange")
 
     def test_partial_pipeline(self) -> None:
         self.do_partial_pipeline()
