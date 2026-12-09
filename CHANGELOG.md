@@ -7,13 +7,6 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
-### Fixed
-
-- Do not copy the OpenShift `metadata.name` login into the user's email address;
-  preserve an explicit top-level `email` response field instead. Review email
-  allowlists before upgrading: an email-shaped login name no longer satisfies
-  them as a provider-supplied email address.
-
 ### Security
 
 - Require GitHub and GitHub Enterprise tokens supplied directly to `do_auth()`
@@ -50,6 +43,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   userinfo endpoint rejects the access token with a 401 `invalid_request`
   ("Invalid Credentials"), so applications handle it as a failed login rather
   than a broken integration.
+- Do not copy the OpenShift `metadata.name` login into the user's email address;
+  preserve an explicit top-level `email` response field instead. Review email
+  allowlists before upgrading: an email-shaped login name no longer satisfies
+  them as a provider-supplied email address.
 
 ## [7.3.0](https://github.com/python-social-auth/social-core/releases/tag/7.3.0) - 2026-11-27
 
