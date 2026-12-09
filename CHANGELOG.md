@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   preserve an explicit top-level `email` response field instead. Review email
   allowlists before upgrading: an email-shaped login name no longer satisfies
   them as a provider-supplied email address.
-  
+
 ### Security
 
 - Require GitHub and GitHub Enterprise tokens supplied directly to `do_auth()`
