@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - Require GitHub and GitHub Enterprise tokens supplied directly to `do_auth()`
   to be issued to the configured OAuth client.
   [GHSA-x5pv-rhr4-f8h7](https://github.com/python-social-auth/social-core/security/advisories/GHSA-x5pv-rhr4-f8h7)
+- Expire OpenID callback state after `STATE_LIFETIME` seconds (default 1800,
+  as for OAuth2). This applies to OpenID 1 and OpenID 2.0 callbacks. Callbacks
+  that arrive later are rejected and the pending state is discarded.
 
 ### Added
 
