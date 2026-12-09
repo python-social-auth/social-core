@@ -727,6 +727,27 @@ class TestUserDetails(BaseActionTest):
         self.assertFalse(user.email_verified)
         self.assertEqual(user.created_at, "local-timestamp")
 
+    def test_user_details_protects_local_confirmed_email(self) -> None:
+        # MediaWiki supplies the provider confirmation flag as
+        # "confirmed_email"; without protection, a provider profile whose
+        # email differs from the local one would silently rewrite the local
+        # confirmation flag (issue #2308).
+        class LocalUser(User):
+            confirmed_email = True
+
+        user = LocalUser(username="foobar", email="local@example.com")
+        user_details(
+            self.strategy,
+            {
+                "email": "provider@example.com",
+                "confirmed_email": False,
+            },
+            None,
+            user,
+        )
+        self.assertTrue(user.confirmed_email)
+        self.assertEqual(user.email, "local@example.com")
+
 
 class TestLowerCaseEmailOverride(BaseActionTest):
     user_data_body = json.dumps(
