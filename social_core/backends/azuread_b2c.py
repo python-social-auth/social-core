@@ -252,6 +252,23 @@ class AzureADB2COAuth2(AzureADOAuth2[ResponseT_co]):
             )
         return user_id
 
+    def get_legacy_user_identifiers(
+        self, details: Mapping[str, Any], response: Mapping[str, Any]
+    ) -> list[tuple[str, str]]:
+        """Drop shared placeholder subjects from the legacy lookup.
+
+        A flow that does not support ``sub`` writes the same placeholder into
+        that claim for every user, so an association stored under it cannot be
+        evidence for migrating any particular account.
+        """
+        return [
+            (id_key, identifier)
+            for id_key, identifier in super().get_legacy_user_identifiers(
+                details, response
+            )
+            if identifier not in self.UNSUPPORTED_SUBJECTS
+        ]
+
     def get_user_details(self, response):
         """
         Email address is returned on a different attribute for AzureAD
