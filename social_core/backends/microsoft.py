@@ -21,9 +21,9 @@ class MicrosoftOAuth2(BaseOAuth2PKCE[ResponseT_co]):
 
     REDIRECT_STATE = False
     DEFAULT_SCOPE = ["User.Read"]
-    # PKCE (RFC 7636) is on by default. Set SOCIAL_AUTH_MICROSOFT_GRAPH_USE_PKCE
-    # to False for clients that cannot send a code challenge.
-    DEFAULT_USE_PKCE = True
+    # PKCE (RFC 7636) is opt-in: set SOCIAL_AUTH_MICROSOFT_GRAPH_USE_PKCE to True
+    # to send a code challenge and the matching verifier.
+    DEFAULT_USE_PKCE = False
     EXTRA_DATA = [
         ("refresh_token", "refresh_token", True),
         ("expires_in", "expires_in"),
