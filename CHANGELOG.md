@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Reject LoginRadius profiles whose `Provider` field is missing or is not a
+  non-empty string before building the local user ID, so profiles from
+  different networks can no longer collapse onto the same identifier.
+
 ## [7.4.0](https://github.com/python-social-auth/social-core/releases/tag/7.4.0) - 2026-12-10
 
 ### Security
