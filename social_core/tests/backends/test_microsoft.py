@@ -1,9 +1,11 @@
+import base64
+import hashlib
 import json
 import time
 
 import responses
 
-from social_core.utils import parse_qs
+from social_core.utils import get_querystring, parse_qs
 
 from .oauth import BaseAuthUrlTestMixin, OAuth2Test
 
@@ -88,6 +90,51 @@ class MicrosoftOAuth2Test(OAuth2Test, BaseAuthUrlTestMixin):
         )
         user.social_user.extra_data["auth_time"] = int(time.time()) - 7200
         self.assertEqual(self.backend.get_auth_token(user.id), "foobar-new-token")
+
+    def _pkce_requests(self) -> tuple[dict, dict]:
+        auth_request = next(
+            call.request
+            for call in responses.calls
+            if call.request.url.startswith(self.backend.authorization_url())
+        )
+        token_request = next(
+            call.request
+            for call in responses.calls
+            if call.request.url == self.backend.access_token_url()
+        )
+        return (
+            get_querystring(auth_request.url),
+            parse_qs(token_request.body),
+        )
+
+    def test_login_sends_pkce_challenge_by_default(self) -> None:
+        self.do_login()
+        query, body = self._pkce_requests()
+        verifier = body["code_verifier"]
+        challenge = (
+            base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest())
+            .rstrip(b"=")
+            .decode()
+        )
+        self.assertEqual(query["code_challenge_method"], "S256")
+        self.assertEqual(query["code_challenge"], challenge)
+
+    def test_login_with_plain_code_challenge_method(self) -> None:
+        self.strategy.set_settings(
+            {f"SOCIAL_AUTH_{self.name}_PKCE_CODE_CHALLENGE_METHOD": "plain"}
+        )
+        self.do_login()
+        query, body = self._pkce_requests()
+        self.assertEqual(query["code_challenge_method"], "plain")
+        self.assertEqual(query["code_challenge"], body["code_verifier"])
+
+    def test_login_without_pkce(self) -> None:
+        self.strategy.set_settings({f"SOCIAL_AUTH_{self.name}_USE_PKCE": False})
+        self.do_login()
+        query, body = self._pkce_requests()
+        self.assertNotIn("code_challenge", query)
+        self.assertNotIn("code_challenge_method", query)
+        self.assertNotIn("code_verifier", body)
 
     def test_user_details_mail_in_upn_domain(self) -> None:
         details = self.backend.get_user_details(
