@@ -1970,7 +1970,7 @@ wheels = [
 
 [[package]]
 name = "social-auth-core"
-version = "7.3.0"
+version = "7.4.0"
 source = { editable = "." }
 dependencies = [
     { name = "cryptography" },
