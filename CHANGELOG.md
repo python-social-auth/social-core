@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - Honor GitLab's `confirmed_at` in allowlist checks, so an address the provider
   has not confirmed cannot satisfy an email or domain allowlist.
 
+### Security
+
+- Require email validation when a signed-in user links a provider that adds a new
+  email address. The confirmation step keyed on a newly created local user, so an
+  authenticated user could attach an address that was never confirmed. An address
+  the account already owns is not confirmed twice.
+
 ## [7.4.0](https://github.com/python-social-auth/social-core/releases/tag/7.4.0) - 2026-12-10
 
 ### Security
