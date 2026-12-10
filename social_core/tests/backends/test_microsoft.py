@@ -95,7 +95,7 @@ class MicrosoftOAuth2Test(OAuth2Test, BaseAuthUrlTestMixin):
         auth_request = next(
             call.request
             for call in responses.calls
-            if call.request.url.startswith(self.backend.authorization_url())
+            if str(call.request.url).startswith(self.backend.authorization_url())
         )
         token_request = next(
             call.request
@@ -103,7 +103,7 @@ class MicrosoftOAuth2Test(OAuth2Test, BaseAuthUrlTestMixin):
             if call.request.url == self.backend.access_token_url()
         )
         return (
-            get_querystring(auth_request.url),
+            get_querystring(str(auth_request.url)),
             parse_qs(token_request.body),
         )
 
