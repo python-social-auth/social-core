@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - Honor GitLab's `confirmed_at` in allowlist checks, so an address the provider
   has not confirmed cannot satisfy an email or domain allowlist.
 
+### Security
+
+- Validate the identity metadata returned by an Azure AD token refresh. A
+  refreshed `id_token` is verified before it is stored, a refresh that names a
+  different `sub`, `oid` or `tid` is refused, and identity values that arrive
+  without a verified token no longer replace the identity validated at sign-in.
+
 ## [7.4.0](https://github.com/python-social-auth/social-core/releases/tag/7.4.0) - 2026-12-10
 
 ### Security
