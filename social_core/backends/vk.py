@@ -571,9 +571,10 @@ class VKAppOAuth2(VKOAuth2[ResponseT_co]):
         if user_check is not None:
             user_check = int(user_check)
             is_user = 0
-            if user_check == 1:
-                is_user = self.data.get("is_app_user", 0)
-            elif user_check == 2:
+            if user_check in (1, 2):
+                # ``is_app_user`` arrives in the launch parameters, which the
+                # user's browser supplies and ``auth_key`` does not cover, so
+                # confirm membership with a signed server-side call instead.
                 response = self.vk_api("isAppUser", {"user_id": user_id})
                 if response is None:
                     return None
