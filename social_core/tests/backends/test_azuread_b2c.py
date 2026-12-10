@@ -411,3 +411,24 @@ class AzureADB2COAuth2Test(OAuth2Test, BaseAuthUrlTestMixin, AzureOAuth2TestMixi
         user = self.do_login()
 
         self.assertEqual(user.social[0].uid, "11223344-5566-7788-9999-aabbccddeeff")
+
+    def test_legacy_lookup_skips_shared_subject_placeholder(self) -> None:
+        self.strategy.set_settings(
+            {
+                f"SOCIAL_AUTH_{self.name}_ID_KEY": "oid",
+                f"SOCIAL_AUTH_{self.name}_LEGACY_ID_KEYS": ["sub"],
+            }
+        )
+        details: dict = {}
+
+        for placeholder in self.backend.UNSUPPORTED_SUBJECTS:
+            response = {"oid": "object-id", "sub": placeholder}
+            self.assertEqual(
+                self.backend.get_legacy_user_identifiers(details, response), []
+            )
+
+        response = {"oid": "object-id", "sub": "historical-subject"}
+        self.assertEqual(
+            self.backend.get_legacy_user_identifiers(details, response),
+            [("sub", "historical-subject")],
+        )
