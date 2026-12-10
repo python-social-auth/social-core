@@ -115,4 +115,8 @@ class QiitaOAuth2(BaseOAuth2[ResponseT_co]):
         if not self.setting("ID_KEY") and self.setting("IDENTIFIED_BY_PERMANENT_ID"):
             id_key = "permanent_id"
         user_id = self.get_user_id_from_sources(response, details, id_key=id_key)
+        if isinstance(user_id, bool) or not isinstance(user_id, (str, int)):
+            raise AuthResponseError(
+                self, claim=id_key, code="invalid_claim", stage="user_info"
+            )
         return str(user_id)
