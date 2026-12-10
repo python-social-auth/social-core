@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Honor GitLab's `confirmed_at` in allowlist checks, so an address the provider
+  has not confirmed cannot satisfy an email or domain allowlist.
+
 ## [7.4.0](https://github.com/python-social-auth/social-core/releases/tag/7.4.0) - 2026-12-10
 
 ### Security
