@@ -261,6 +261,25 @@ class GitLabOAuth2Test(OAuth2Test, BaseAuthUrlTestMixin):
         with self.assertRaises(AuthConfigurationError):
             self.backend.user_data("token")
 
+    def test_email_verified_follows_confirmed_at(self) -> None:
+        self.assertIs(
+            self.backend.get_email_verified({"confirmed_at": "2016-12-28T12:26:19Z"}),
+            True,
+        )
+        self.assertIs(self.backend.get_email_verified({"confirmed_at": None}), False)
+        self.assertIsNone(self.backend.get_email_verified({}))
+
+    def test_unconfirmed_email_denied_with_whitelist(self) -> None:
+        self.strategy.set_settings(
+            {"SOCIAL_AUTH_GITLAB_WHITELISTED_DOMAINS": ["example.com"]}
+        )
+        details = {"email": "foobar@example.com"}
+
+        self.assertFalse(self.backend.auth_allowed({"confirmed_at": None}, details))
+        self.assertTrue(
+            self.backend.auth_allowed({"confirmed_at": "2016-12-28T12:26:19Z"}, details)
+        )
+
 
 class GitLabCustomDomainOAuth2Test(OAuth2Test, BaseAuthUrlTestMixin):
     backend_path = "social_core.backends.gitlab.GitLabOAuth2"
