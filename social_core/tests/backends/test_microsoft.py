@@ -107,7 +107,8 @@ class MicrosoftOAuth2Test(OAuth2Test, BaseAuthUrlTestMixin):
             parse_qs(token_request.body),
         )
 
-    def test_login_sends_pkce_challenge_by_default(self) -> None:
+    def test_login_sends_pkce_challenge_when_enabled(self) -> None:
+        self.strategy.set_settings({f"SOCIAL_AUTH_{self.name}_USE_PKCE": True})
         self.do_login()
         query, body = self._pkce_requests()
         verifier = body["code_verifier"]
@@ -121,7 +122,10 @@ class MicrosoftOAuth2Test(OAuth2Test, BaseAuthUrlTestMixin):
 
     def test_login_with_plain_code_challenge_method(self) -> None:
         self.strategy.set_settings(
-            {f"SOCIAL_AUTH_{self.name}_PKCE_CODE_CHALLENGE_METHOD": "plain"}
+            {
+                f"SOCIAL_AUTH_{self.name}_USE_PKCE": True,
+                f"SOCIAL_AUTH_{self.name}_PKCE_CODE_CHALLENGE_METHOD": "plain",
+            }
         )
         self.do_login()
         query, body = self._pkce_requests()
@@ -129,7 +133,6 @@ class MicrosoftOAuth2Test(OAuth2Test, BaseAuthUrlTestMixin):
         self.assertEqual(query["code_challenge"], body["code_verifier"])
 
     def test_login_without_pkce(self) -> None:
-        self.strategy.set_settings({f"SOCIAL_AUTH_{self.name}_USE_PKCE": False})
         self.do_login()
         query, body = self._pkce_requests()
         self.assertNotIn("code_challenge", query)
