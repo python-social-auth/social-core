@@ -7,13 +7,14 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
-### Security
+### Added
 
-- Send a PKCE code challenge from the `microsoft-graph` backend and the matching
-  code verifier at code exchange, so an intercepted authorization code cannot be
-  redeemed without the verifier. PKCE is enabled by default; set
-  `SOCIAL_AUTH_MICROSOFT_GRAPH_USE_PKCE` to `False` to keep the previous
-  behavior. `PKCE_CODE_CHALLENGE_METHOD` selects `S256` (default) or `plain`.
+- `microsoft-graph` supports PKCE (RFC 7636) through the shared PKCE
+  implementation. Set `SOCIAL_AUTH_MICROSOFT_GRAPH_USE_PKCE` to `True` to send a
+  `code_challenge` at authorization and the matching `code_verifier` at code
+  exchange, so an intercepted authorization code cannot be redeemed without the
+  verifier. `PKCE_CODE_CHALLENGE_METHOD` selects `S256` (default) or `plain`.
+  PKCE is off by default, so existing deployments are unchanged.
 
 ### Fixed
 
