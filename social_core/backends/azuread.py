@@ -503,6 +503,7 @@ class AzureADOAuth2(BaseOAuth2PKCE[ResponseT_co]):
         return data
 
     REFRESH_IDENTITY_KEYS: tuple[str, ...] = ("sub", "oid", "tid")
+    _stored_identity: dict[str, str] = {}
 
     def get_refresh_token_kwargs(self, extra_data: dict[str, Any]) -> dict[str, Any]:
         """Remember the identity sign-in validated before a token refresh."""
@@ -515,9 +516,7 @@ class AzureADOAuth2(BaseOAuth2PKCE[ResponseT_co]):
 
     def refresh_token(self, token: str, *args: Any, **kwargs: Any) -> dict[str, Any]:
         response = super().refresh_token(token, *args, **kwargs)
-        return self.validate_refreshed_identity(
-            response, getattr(self, "_stored_identity", {})
-        )
+        return self.validate_refreshed_identity(response, self._stored_identity)
 
     def validate_refreshed_identity(
         self, response: dict[str, Any], stored_identity: dict[str, str]
