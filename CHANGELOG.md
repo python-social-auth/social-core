@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Exclude Azure AD B2C's shared placeholder subjects from the legacy identifier
+  lookup, so an association stored under one cannot be selected for migration.
+
 ## [7.4.0](https://github.com/python-social-auth/social-core/releases/tag/7.4.0) - 2026-12-10
 
 ### Security
