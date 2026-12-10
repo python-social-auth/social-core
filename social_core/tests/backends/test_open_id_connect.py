@@ -317,7 +317,7 @@ class BaseOpenIdConnectTest(
         )
 
         second_body = self.prepare_access_token_body(
-            access_token="second-refreshed-access-token",  # ruff: ignore[hardcoded-password-func-arg]
+            access_token="second-refreshed-access-token",  # ruff: ignore[hardcoded-password-argument]
             nonce=original_context["nonce"],
             auth_time=auth_time,
         )
@@ -469,7 +469,7 @@ class BaseOpenIdConnectTest(
     def test_refresh_rejects_changed_nonce(self) -> None:
         self.assert_refresh_rejected(
             self.prepare_access_token_body(
-                access_token="refreshed-access-token",  # ruff: ignore[hardcoded-password-func-arg]
+                access_token="refreshed-access-token",  # ruff: ignore[hardcoded-password-argument]
                 nonce="different-nonce",
             ),
             "invalid_claim",
@@ -828,7 +828,7 @@ class ExampleOpenIdConnectCustomAtHashTest(OpenIdConnectTest):
         issuer=None,
         at_hash=None,
         subject=None,
-        access_token: str | None = "foobar",  # ruff: ignore[hardcoded-password-default]
+        access_token: str | None = "foobar",  # ruff: ignore[hardcoded-password-parameter-default]
         refresh_token: str | None = None,
         include_nonce: bool = True,
         auth_time: int | None = None,
