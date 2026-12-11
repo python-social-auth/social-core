@@ -192,6 +192,23 @@ class AppleIdTest(OAuth2Test, BaseAuthUrlTestMixin):
         self.assertEqual(details["first_name"], "Foo")
         self.assertEqual(details["last_name"], "Bar")
 
+    def allowlist_allows(self, email_verified) -> bool:
+        self.strategy.set_settings(
+            {f"SOCIAL_AUTH_{self.name}_WHITELISTED_EMAILS": ["foobar@apple.com"]}
+        )
+        response = {"email": "foobar@apple.com", "email_verified": email_verified}
+        details = self.backend.get_user_details(response)
+        return self.backend.auth_allowed(response, details)
+
+    def test_allowlist_rejects_an_unverified_address(self) -> None:
+        self.assertFalse(self.allowlist_allows("false"))
+
+    def test_allowlist_accepts_a_verified_address(self) -> None:
+        self.assertTrue(self.allowlist_allows("true"))
+
+    def test_allowlist_ignores_an_absent_verification_claim(self) -> None:
+        self.assertTrue(self.allowlist_allows(None))
+
     def test_decode_id_token_accepts_valid_issuer(self) -> None:
         self.add_apple_jwk_response()
 
