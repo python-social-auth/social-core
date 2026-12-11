@@ -2,8 +2,6 @@
 Ubuntu One OpenId backend
 """
 
-from urllib.parse import urlsplit
-
 from social_core.backends.base import ResponseT_co
 from social_core.exceptions import AuthResponseError
 
@@ -39,8 +37,8 @@ class UbuntuOpenId(OpenIdAuth[ResponseT_co]):
 
         A verified response can assert an identifier that delegates to the
         provider, and for this backend that URL would become the local UID.
-        A fragment is refused as well, because it never identifies the account
-        and would otherwise be stored as part of it.
+        A fragment is refused as well, including a bare trailing "#", because it
+        never identifies the account and would otherwise be stored as part of it.
         """
         if not isinstance(identity_url, str) or not self._is_https_url(identity_url):
             raise AuthResponseError(
@@ -50,7 +48,7 @@ class UbuntuOpenId(OpenIdAuth[ResponseT_co]):
                 code="invalid_claim",
                 stage="user_info",
             )
-        if urlsplit(identity_url).fragment or not identity_url.startswith(
+        if "#" in identity_url or not identity_url.startswith(
             self.IDENTITY_URL_PREFIXES
         ):
             raise AuthResponseError(
