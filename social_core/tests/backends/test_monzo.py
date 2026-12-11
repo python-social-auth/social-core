@@ -1,5 +1,6 @@
 import json
 
+from social_core.exceptions import AuthResponseError
 from social_core.pipeline.social_auth import social_uid
 
 from .oauth import BaseAuthUrlTestMixin, OAuth2Test
@@ -44,3 +45,19 @@ class MonzoOAuth2Test(OAuth2Test, BaseAuthUrlTestMixin):
             for user_id in ("user_00001", "user_00002")
         ]
         self.assertEqual(identifiers, ["user_00001", "user_00002"])
+
+    def test_login_without_accounts(self) -> None:
+        self.user_data_body = json.dumps({"accounts": []})
+        with self.assertRaises(AuthResponseError) as caught:
+            self.do_login()
+
+        self.assertEqual(caught.exception.code, "missing_claim")
+        self.assertEqual(caught.exception.claim, "accounts")
+        self.assertEqual(caught.exception.stage, "user_info")
+
+    def test_login_without_an_account_description(self) -> None:
+        self.user_data_body = json.dumps({"accounts": [{"id": "acc_00001"}]})
+        with self.assertRaises(AuthResponseError) as caught:
+            self.do_login()
+
+        self.assertEqual(caught.exception.claim, "accounts.description")
