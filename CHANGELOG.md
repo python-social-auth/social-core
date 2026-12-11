@@ -7,10 +7,18 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- Keep a fixed-provider OpenID identity inside the provider's own namespace, so a
+  delegated identifier cannot be stored as the user's UID (Ubuntu One), and read
+  Steam's account ID from the parsed URL path instead of the raw string.
+
 ### Fixed
 
 - Honor GitLab's `confirmed_at` in allowlist checks, so an address the provider
   has not confirmed cannot satisfy an email or domain allowlist.
+- Report a Yammer profile without a usable contact address as a response error
+  instead of failing the pipeline with `IndexError` or `KeyError`.
 
 ## [7.4.0](https://github.com/python-social-auth/social-core/releases/tag/7.4.0) - 2026-12-10
 
