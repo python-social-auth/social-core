@@ -1,6 +1,7 @@
 from typing import Any
 
 from social_core.backends.base import ResponseT_co
+from social_core.exceptions import AuthResponseError
 
 from .oauth import BaseOAuth2
 
@@ -21,15 +22,25 @@ class MonzoOAuth2(BaseOAuth2[ResponseT_co]):
     REDIRECT_STATE = False
 
     def get_user_details(self, response):
-        fullname = response["accounts"][0]["description"]
-        first_name = None
-        last_name = None
-
+        accounts = response.get("accounts") if isinstance(response, dict) else None
+        if not isinstance(accounts, list) or not accounts:
+            raise AuthResponseError(
+                self, code="missing_claim", claim="accounts", stage="user_info"
+            )
+        account = accounts[0]
+        fullname = account.get("description") if isinstance(account, dict) else None
+        if not isinstance(fullname, str) or not fullname:
+            raise AuthResponseError(
+                self,
+                code="missing_claim",
+                claim="accounts.description",
+                stage="user_info",
+            )
         return {
             "username": str(response.get("user_id")),
             "fullname": fullname,
-            "first_name": first_name,
-            "last_name": last_name,
+            "first_name": None,
+            "last_name": None,
         }
 
     def user_data(self, access_token: str, *args, **kwargs) -> dict[str, Any] | None:
