@@ -174,7 +174,7 @@ class YammerOAuth2Test(OAuth2Test, BaseAuthUrlTestMixin):
 
     def test_login_skips_an_address_entry_without_a_value(self) -> None:
         data = self.user_data_with_addresses(
-            [{"type": "primary"}, {"type": "work", "address": "foo@bar.com"}]
+            ["not-an-entry", {"type": "primary"}, {"address": "foo@bar.com"}]
         )
         with patch.object(self.backend, "user_data", return_value=data):
             user = self.do_login()
