@@ -44,8 +44,8 @@ class YammerOAuth2(BaseOAuth2[ResponseT_co]):
         for entry in addresses:
             if isinstance(entry, dict):
                 address = entry.get("address")
-                if isinstance(address, str) and address:
-                    return address
+                if isinstance(address, str) and address.strip():
+                    return address.strip()
         raise AuthResponseError(
             self,
             code="missing_claim",
