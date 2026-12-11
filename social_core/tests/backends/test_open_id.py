@@ -1886,6 +1886,7 @@ class TestFixedProviderIdentityNamespace:
         [
             "http://login.ubuntu.com/+id/foobar",
             "https://login.ubuntu.com/+id/foobar#fragment",
+            "https://login.ubuntu.com/+id/foobar#",
         ],
     )
     def test_ubuntu_refuses_unsafe_identity_url(self, identity_url: str) -> None:
