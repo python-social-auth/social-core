@@ -1912,4 +1912,4 @@ class TestFixedProviderIdentityNamespace:
 
         assert (
             backend.get_user_id({}, SimpleNamespace(identity_url=identity)) == identity
-                        )
+        )
