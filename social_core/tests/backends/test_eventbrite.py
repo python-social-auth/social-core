@@ -1,6 +1,8 @@
 import json
 from typing import Any
 
+from social_core.exceptions import AuthResponseError
+
 from .oauth import (
     BaseAuthUrlTestMixin,
     OAuth2StateTestMixin,
@@ -54,3 +56,42 @@ class EventbriteAuth2Test(
         # Only the primary address counts, the verified secondary one does not
         user_data["emails"][1]["verified"] = verified
         return user_data
+
+    def test_login_without_a_primary_address(self) -> None:
+        user_data = self.user_data_with_email(verified=True)
+        for entry in user_data["emails"]:
+            entry["primary"] = False
+        self.user_data_body = json.dumps(user_data)
+        with self.assertRaises(AuthResponseError) as caught:
+            self.do_login()
+
+        self.assertEqual(caught.exception.code, "missing_claim")
+        self.assertEqual(caught.exception.claim, "emails.primary")
+        self.assertEqual(caught.exception.stage, "user_info")
+
+    def test_login_without_any_addresses(self) -> None:
+        user_data = self.user_data_with_email(verified=True)
+        user_data["emails"] = []
+        self.user_data_body = json.dumps(user_data)
+        with self.assertRaises(AuthResponseError) as caught:
+            self.do_login()
+
+        self.assertEqual(caught.exception.claim, "emails.primary")
+
+    def test_login_without_an_email_list(self) -> None:
+        user_data = self.user_data_with_email(verified=True)
+        del user_data["emails"]
+        self.user_data_body = json.dumps(user_data)
+        with self.assertRaises(AuthResponseError) as caught:
+            self.do_login()
+
+        self.assertEqual(caught.exception.claim, "emails")
+
+    def test_login_with_a_primary_entry_without_an_address(self) -> None:
+        user_data = self.user_data_with_email(verified=True)
+        del user_data["emails"][1]["email"]
+        self.user_data_body = json.dumps(user_data)
+        with self.assertRaises(AuthResponseError) as caught:
+            self.do_login()
+
+        self.assertEqual(caught.exception.claim, "emails.primary.email")
