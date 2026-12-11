@@ -304,13 +304,17 @@ def associate_by_email(
     email address on some provider.  This pipeline entry is disabled by
     default.
 
-    A provider that reports the address as unverified is refused outright, so
-    an explicitly unconfirmed address cannot take over an existing account.
+    With ``ASSOCIATE_BY_EMAIL_VERIFIED_ONLY`` enabled, an address the provider
+    reports as unverified is refused instead of being associated, so an
+    explicitly unconfirmed address cannot take over an existing account.
     """
     if user:
         return None
 
-    if backend.get_email_verified(response) is False:
+    if (
+        backend.setting("ASSOCIATE_BY_EMAIL_VERIFIED_ONLY", False)
+        and backend.get_email_verified(response) is False
+    ):
         raise AuthPolicyError(backend, code="unverified_email", stage="pipeline")
 
     email = details.get("email")
