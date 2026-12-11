@@ -1,4 +1,5 @@
 import json
+from typing import cast
 from unittest.mock import patch
 
 from social_core.exceptions import AuthResponseError
@@ -144,7 +145,7 @@ class YammerOAuth2Test(OAuth2Test, BaseAuthUrlTestMixin):
             self.backend.get_access_token({"access_token": None})
 
     def user_data_with_addresses(self, addresses) -> dict:
-        data = json.loads(self.access_token_body)
+        data = json.loads(cast("str", self.access_token_body))
         data["user"]["contact"]["email_addresses"] = addresses
         return data
 
@@ -161,7 +162,7 @@ class YammerOAuth2Test(OAuth2Test, BaseAuthUrlTestMixin):
         self.assertEqual(caught.exception.stage, "user_info")
 
     def test_login_without_a_contact_section(self) -> None:
-        data = json.loads(self.access_token_body)
+        data = json.loads(cast("str", self.access_token_body))
         del data["user"]["contact"]
         with (
             patch.object(self.backend, "user_data", return_value=data),
@@ -179,3 +180,9 @@ class YammerOAuth2Test(OAuth2Test, BaseAuthUrlTestMixin):
             user = self.do_login()
 
         self.assertEqual(user.email, "foo@bar.com")
+
+    def test_contact_email_requires_a_profile_mapping(self) -> None:
+        with self.assertRaises(AuthResponseError) as caught:
+            self.backend.get_contact_email(None)
+
+        self.assertEqual(caught.exception.claim, "contact.email_addresses")
