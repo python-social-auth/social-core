@@ -170,11 +170,13 @@ class YammerOAuth2Test(OAuth2Test, BaseAuthUrlTestMixin):
         ):
             self.do_login()
 
+        self.assertEqual(caught.exception.code, "missing_claim")
         self.assertEqual(caught.exception.claim, "contact.email_addresses")
+        self.assertEqual(caught.exception.stage, "user_info")
 
     def test_login_skips_an_address_entry_without_a_value(self) -> None:
         data = self.user_data_with_addresses(
-            ["not-an-entry", {"type": "primary"}, {"address": "foo@bar.com"}]
+            ["not-an-entry", {"address": "   "}, {"address": "foo@bar.com"}]
         )
         with patch.object(self.backend, "user_data", return_value=data):
             user = self.do_login()
@@ -185,4 +187,6 @@ class YammerOAuth2Test(OAuth2Test, BaseAuthUrlTestMixin):
         with self.assertRaises(AuthResponseError) as caught:
             self.backend.get_contact_email(None)
 
+        self.assertEqual(caught.exception.code, "missing_claim")
         self.assertEqual(caught.exception.claim, "contact.email_addresses")
+        self.assertEqual(caught.exception.stage, "user_info")
