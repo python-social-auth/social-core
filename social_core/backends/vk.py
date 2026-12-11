@@ -575,9 +575,7 @@ class VKAppOAuth2(VKOAuth2[ResponseT_co]):
                 # ``is_app_user`` arrives in the launch parameters, which the
                 # user's browser supplies and ``auth_key`` does not cover, so
                 # confirm membership with a signed server-side call instead.
-                response = self.vk_api("isAppUser", {"user_id": user_id})
-                if response is None:
-                    return None
+                response = self.vk_api("isAppUser", {"user_id": user_id}) or {}
                 is_user = response.get("response", 0)
             if not int(is_user):
                 return None
