@@ -532,7 +532,10 @@ class AssociateByEmailVerificationTest(unittest.TestCase):
         result = associate_by_email(self.backend, {"email": "foo@bar.com"})
         self.assertEqual(result, {"user": self.user, "is_new": False})
 
-    def test_refuses_an_address_the_provider_reports_as_unverified(self) -> None:
+    def test_refuses_an_unverified_address_when_the_setting_is_on(self) -> None:
+        self.strategy.set_settings(
+            {"SOCIAL_AUTH_ASSOCIATE_BY_EMAIL_VERIFIED_ONLY": True}
+        )
         with (
             patch.object(self.backend, "get_email_verified", return_value=False),
             self.assertRaises(AuthPolicyError) as caught,
@@ -540,7 +543,15 @@ class AssociateByEmailVerificationTest(unittest.TestCase):
             associate_by_email(self.backend, {"email": "foo@bar.com"}, response={})
         self.assertEqual(caught.exception.code, "unverified_email")
 
+    def test_associates_an_unverified_address_by_default(self) -> None:
+        with patch.object(self.backend, "get_email_verified", return_value=False):
+            result = associate_by_email(self.backend, {"email": "foo@bar.com"})
+        self.assertEqual(result, {"user": self.user, "is_new": False})
+
     def test_ignores_a_signed_in_user(self) -> None:
+        self.strategy.set_settings(
+            {"SOCIAL_AUTH_ASSOCIATE_BY_EMAIL_VERIFIED_ONLY": True}
+        )
         with patch.object(self.backend, "get_email_verified", return_value=False):
             result = associate_by_email(
                 self.backend, {"email": "foo@bar.com"}, user=self.user
