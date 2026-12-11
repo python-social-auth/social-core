@@ -205,6 +205,7 @@ class AppleIdTest(OAuth2Test, BaseAuthUrlTestMixin):
 
     def test_allowlist_accepts_a_verified_address(self) -> None:
         self.assertTrue(self.allowlist_allows("true"))
+        self.assertTrue(self.allowlist_allows(True))
 
     def test_allowlist_ignores_an_absent_verification_claim(self) -> None:
         self.assertTrue(self.allowlist_allows(None))
