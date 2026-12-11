@@ -291,6 +291,7 @@ def associate_by_email(
     backend: BaseAuth[object],
     details,
     user: UserProtocol | None = None,
+    response=None,
     *args,
     **kwargs,
 ):
@@ -302,9 +303,19 @@ def associate_by_email(
     attempt to take over another user account by using the same (not validated)
     email address on some provider.  This pipeline entry is disabled by
     default.
+
+    With ``ASSOCIATE_BY_EMAIL_VERIFIED_ONLY`` enabled, an address the provider
+    reports as unverified is refused instead of being associated, so an
+    explicitly unconfirmed address cannot take over an existing account.
     """
     if user:
         return None
+
+    if (
+        backend.setting("ASSOCIATE_BY_EMAIL_VERIFIED_ONLY", False)
+        and backend.get_email_verified(response) is False
+    ):
+        raise AuthPolicyError(backend, code="unverified_email", stage="pipeline")
 
     email = details.get("email")
     if email:
