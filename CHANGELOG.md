@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- Keep a fixed-provider OpenID identity inside the provider's own namespace, so a
+  delegated identifier cannot be stored as the user's UID (Ubuntu One), and read
+  Steam's account ID from the parsed URL path instead of the raw string. Ubuntu One
+  accounts stored under a delegated URL no longer match the new UID; find `uid`
+  values that do not start with the provider prefix and re-link those accounts.
+
 ### Fixed
 
 - Honor GitLab's `confirmed_at` in allowlist checks, so an address the provider

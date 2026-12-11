@@ -965,9 +965,19 @@ class BackendIdentifierMigrationTest(TestCase):
                 TestUserSocialAuth.reset_cache()
 
     def test_openid_backends_migrate_profile_identifiers(self) -> None:
-        response = SimpleNamespace(identity_url="https://provider.example/id/stable")
+        # Ubuntu One asserts identities under its own host, so it gets one.
+        identities = {
+            "social_core.backends.ubuntu.UbuntuOpenId": (
+                "https://login.ubuntu.com/+id/stable"
+            ),
+        }
         for path, legacy_key, legacy_uid in self.openid_cases:
             with self.subTest(path=path):
+                response = SimpleNamespace(
+                    identity_url=identities.get(
+                        path, "https://provider.example/id/stable"
+                    )
+                )
                 details = {legacy_key: legacy_uid}
                 self.assert_migrates(
                     path,
