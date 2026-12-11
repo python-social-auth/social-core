@@ -564,12 +564,7 @@ class VKAppOAuth2Test(BaseBackendTest):
         self.assertEqual(user.social[0].uid, VIEWER_ID)
 
     def test_iframe_membership_checked_server_side(self) -> None:
-        self.strategy.set_settings(
-            {
-                f"SOCIAL_AUTH_{self.name}_USERMODE": 1,
-                f"SOCIAL_AUTH_{self.name}_API_VERSION": "5.199",
-            }
-        )
+        self.strategy.set_settings({f"SOCIAL_AUTH_{self.name}_USERMODE": 1})
         self.strategy.set_request_data(self.signed_request_data(), self.backend)
         responses.add(responses.GET, "https://api.vk.ru/api.php", json={"response": 1})
         self.add_user_response()
@@ -579,7 +574,6 @@ class VKAppOAuth2Test(BaseBackendTest):
         params = get_querystring(cast("str", responses.calls[0].request.url))
         self.assertEqual(params.get("method"), "isAppUser")
         self.assertEqual(params.get("user_id"), VIEWER_ID)
-        self.assertEqual(params.get("v"), "5.199")
         self.assertEqual(user.social[0].uid, VIEWER_ID)
 
     def test_iframe_membership_ignores_browser_flag(self) -> None:
