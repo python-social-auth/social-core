@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Identify OpenID Connect UserInfo subject mismatches with `claim="sub"` and
+  `context["reason"]="userinfo_subject_mismatch"` on authentication errors.
+
 ### Fixed
 
 - Honor GitLab's `confirmed_at` in allowlist checks, so an address the provider
