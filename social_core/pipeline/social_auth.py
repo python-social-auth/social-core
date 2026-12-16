@@ -335,7 +335,7 @@ def associate_by_email(
         # identity, and they are carried in the partial pipeline data, so a
         # resumed flow does not have to validate the original response again.
         verified = details.get("email_verified")
-        if verified is None:
+        if not isinstance(verified, bool):
             verified = backend.get_email_verified(response)
         if verified is False:
             raise AuthPolicyError(backend, code="unverified_email", stage="pipeline")
