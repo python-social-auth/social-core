@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Add the `ASSOCIATE_BY_EMAIL_VERIFIED_ONLY` setting for `associate_by_email`.
+  When it is on, an address the provider reports as unverified is refused
+  instead of being associated with an existing account. A provider that
+  reports no verification status keeps the previous behavior, and the setting
+  is off by default.
+
 ### Fixed
 
 - Honor GitLab's `confirmed_at` in allowlist checks, so an address the provider
