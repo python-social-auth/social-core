@@ -558,6 +558,61 @@ class AssociateByEmailVerificationTest(unittest.TestCase):
             )
         self.assertIsNone(result)
 
+    def test_does_not_judge_verification_without_an_email(self) -> None:
+        self.strategy.set_settings(
+            {"SOCIAL_AUTH_ASSOCIATE_BY_EMAIL_VERIFIED_ONLY": True}
+        )
+        with patch.object(
+            self.backend, "get_email_verified", return_value=False
+        ) as verified:
+            result = associate_by_email(self.backend, {}, response={})
+        self.assertIsNone(result)
+        verified.assert_not_called()
+
+    def test_does_not_judge_verification_when_no_account_matches(self) -> None:
+        self.strategy.set_settings(
+            {"SOCIAL_AUTH_ASSOCIATE_BY_EMAIL_VERIFIED_ONLY": True}
+        )
+        with patch.object(
+            self.backend, "get_email_verified", return_value=False
+        ) as verified:
+            result = associate_by_email(
+                self.backend, {"email": "nobody@bar.com"}, response={}
+            )
+        self.assertIsNone(result)
+        verified.assert_not_called()
+
+    def test_uses_the_verification_carried_in_the_pipeline_details(self) -> None:
+        # A resumed partial pipeline restores the details, so an address that
+        # was already verified does not need the original response validated
+        # a second time.
+        self.strategy.set_settings(
+            {"SOCIAL_AUTH_ASSOCIATE_BY_EMAIL_VERIFIED_ONLY": True}
+        )
+        with patch.object(self.backend, "get_email_verified") as verified:
+            result = associate_by_email(
+                self.backend,
+                {"email": "foo@bar.com", "email_verified": True},
+                response={},
+            )
+        self.assertEqual(result, {"user": self.user, "is_new": False})
+        verified.assert_not_called()
+
+    def test_refuses_an_address_the_details_report_as_unverified(self) -> None:
+        self.strategy.set_settings(
+            {"SOCIAL_AUTH_ASSOCIATE_BY_EMAIL_VERIFIED_ONLY": True}
+        )
+        with (
+            patch.object(self.backend, "get_email_verified", return_value=True),
+            self.assertRaises(AuthPolicyError) as caught,
+        ):
+            associate_by_email(
+                self.backend,
+                {"email": "foo@bar.com", "email_verified": False},
+                response={},
+            )
+        self.assertEqual(caught.exception.code, "unverified_email")
+
 
 class UserCreationTest(unittest.TestCase):
     def setUp(self) -> None:
