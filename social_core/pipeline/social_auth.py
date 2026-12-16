@@ -306,34 +306,41 @@ def associate_by_email(
 
     With ``ASSOCIATE_BY_EMAIL_VERIFIED_ONLY`` enabled, an address the provider
     reports as unverified is refused instead of being associated, so an
-    explicitly unconfirmed address cannot take over an existing account.
+    explicitly unconfirmed address cannot take over an existing account. A
+    sign-in that has no address, or no account to associate, is unaffected.
     """
     if user:
         return None
 
-    if (
-        backend.setting("ASSOCIATE_BY_EMAIL_VERIFIED_ONLY", False)
-        and backend.get_email_verified(response) is False
-    ):
-        raise AuthPolicyError(backend, code="unverified_email", stage="pipeline")
-
     email = details.get("email")
-    if email:
-        # Try to associate accounts registered with the same email address,
-        # only if it's a single object. AuthException is raised if multiple
-        # objects are returned.
-        users = list(backend.strategy.storage.user.get_users_by_email(email))
-        if len(users) == 0:
-            return None
-        if len(users) > 1:
-            raise AuthAssociationError(
-                backend,
-                "The given email address is associated with another account",
-                code="email_in_use",
-                stage="pipeline",
-            )
-        return {"user": users[0], "is_new": False}
-    return None
+    if not email:
+        return None
+
+    # Try to associate accounts registered with the same email address,
+    # only if it's a single object. AuthException is raised if multiple
+    # objects are returned.
+    users = list(backend.strategy.storage.user.get_users_by_email(email))
+    if len(users) == 0:
+        return None
+    if len(users) > 1:
+        raise AuthAssociationError(
+            backend,
+            "The given email address is associated with another account",
+            code="email_in_use",
+            stage="pipeline",
+        )
+
+    if backend.setting("ASSOCIATE_BY_EMAIL_VERIFIED_ONLY", False):
+        # The details hold the verification the provider reported for this
+        # identity, and they are carried in the partial pipeline data, so a
+        # resumed flow does not have to validate the original response again.
+        verified = details.get("email_verified")
+        if verified is None:
+            verified = backend.get_email_verified(response)
+        if verified is False:
+            raise AuthPolicyError(backend, code="unverified_email", stage="pipeline")
+
+    return {"user": users[0], "is_new": False}
 
 
 def load_extra_data(
