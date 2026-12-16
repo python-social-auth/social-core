@@ -598,6 +598,26 @@ class AssociateByEmailVerificationTest(unittest.TestCase):
         self.assertEqual(result, {"user": self.user, "is_new": False})
         verified.assert_not_called()
 
+    def test_falls_back_when_the_detail_is_not_a_boolean(self) -> None:
+        # A claim of "true" or 1 is not a verified address: only a real
+        # boolean is taken from the details.
+        self.strategy.set_settings(
+            {"SOCIAL_AUTH_ASSOCIATE_BY_EMAIL_VERIFIED_ONLY": True}
+        )
+        for claim in ("true", 1):
+            with (
+                patch.object(
+                    self.backend, "get_email_verified", return_value=False
+                ) as verified,
+                self.assertRaises(AuthPolicyError),
+            ):
+                associate_by_email(
+                    self.backend,
+                    {"email": "foo@bar.com", "email_verified": claim},
+                    response={},
+                )
+            verified.assert_called_once()
+
     def test_refuses_an_address_the_details_report_as_unverified(self) -> None:
         self.strategy.set_settings(
             {"SOCIAL_AUTH_ASSOCIATE_BY_EMAIL_VERIFIED_ONLY": True}
