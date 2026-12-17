@@ -2097,7 +2097,7 @@ requires-dist = [
     { name = "ty", marker = "extra == 'dev'", specifier = "==1.4.0" },
     { name = "types-defusedxml", marker = "extra == 'dev'", specifier = "==0.7.0.20260504" },
     { name = "types-lxml", marker = "extra == 'dev'", specifier = "==2026.2.16" },
-    { name = "types-oauthlib", marker = "extra == 'dev'", specifier = "==4.0.0.20261122" },
+    { name = "types-oauthlib", marker = "extra == 'dev'", specifier = "==4.0.1.20261217" },
     { name = "types-requests", marker = "extra == 'dev'", specifier = "==2.33.0.20261030" },
     { name = "types-requests-oauthlib", marker = "extra == 'dev'", specifier = "==2.0.0.20261006" },
 ]
@@ -2119,7 +2119,7 @@ dev = [
     { name = "ty", specifier = "==1.4.0" },
     { name = "types-defusedxml", specifier = "==0.7.0.20260504" },
     { name = "types-lxml", specifier = "==2026.2.16" },
-    { name = "types-oauthlib", specifier = "==4.0.0.20261122" },
+    { name = "types-oauthlib", specifier = "==4.0.1.20261217" },
     { name = "types-requests", specifier = "==2.33.0.20261030" },
     { name = "types-requests-oauthlib", specifier = "==2.0.0.20261006" },
 ]
@@ -2137,7 +2137,7 @@ types = [
     { name = "ty", specifier = "==1.4.0" },
     { name = "types-defusedxml", specifier = "==0.7.0.20260504" },
     { name = "types-lxml", specifier = "==2026.2.16" },
-    { name = "types-oauthlib", specifier = "==4.0.0.20261122" },
+    { name = "types-oauthlib", specifier = "==4.0.1.20261217" },
     { name = "types-requests", specifier = "==2.33.0.20261030" },
     { name = "types-requests-oauthlib", specifier = "==2.0.0.20261006" },
 ]
@@ -2271,11 +2271,11 @@ wheels = [
 
 [[package]]
 name = "types-oauthlib"
-version = "4.0.0.20261122"
+version = "4.0.1.20261217"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/99/92/5126a90188a58dc2ed7d91fb116fc7533f073abf9642f5271a5255a95295/types_oauthlib-4.0.0.20261122.tar.gz", hash = "sha256:3b18927be4a1b929ea8a6566d8b244b679a36deb234d1acd3d505decd3c40e19", size = 26515, upload-time = "2026-11-22T08:57:40.404Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c8/4a/f49f52d2abd97b4644e2fb768ac98b6146d8331c9688b9d563a4f8e803d9/types_oauthlib-4.0.1.20261217.tar.gz", hash = "sha256:a5bc4d34e14f084904e2344b2da34d2eb658f63828fdb354fd15e039f376d6b3", size = 26694, upload-time = "2026-12-17T07:51:58.26Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d3/70/ee8da842da7b9351314a4b7af0e4ac0cbe621f647a2821d46e5bc803ff95/types_oauthlib-4.0.0.20261122-py3-none-any.whl", hash = "sha256:dc770c1abdeb4b789c80f239c41083b3bca450c664dfff668d0652f7b219f6c4", size = 48976, upload-time = "2026-11-22T08:57:39.55Z" },
+    { url = "https://files.pythonhosted.org/packages/5b/bd/12488609aeb54b685872241782e5a155982493c23b17e55966b67b06e4fe/types_oauthlib-4.0.1.20261217-py3-none-any.whl", hash = "sha256:f8b7a8a11e0e9054b35109aefdf2f3903288639f25197fde027a1d29e206dff6", size = 49157, upload-time = "2026-12-17T07:51:57.471Z" },
 ]
 
 [[package]]
