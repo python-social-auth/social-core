@@ -989,8 +989,7 @@ class ClassBasedPipelineStepTest(unittest.TestCase):
         """
 
         class SampleStep(BasePipelineStep):
-            def run_authenticate(self) -> None:
-                return None
+            pass
 
         user = User("carol")
         step_instance = SampleStep(
