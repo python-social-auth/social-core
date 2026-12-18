@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 from unittest.mock import Mock, patch
 
 from social_core.backends.base import BaseAuth
@@ -507,10 +507,11 @@ class ClassBasedPartialStepTestCase(unittest.TestCase):
                 return {}
 
         step = StrictStep(strategy=self.strategy, backend=self.backend)
+        run_authenticate = step.run_authenticate
         with self.assertRaisesRegex(TypeError, "do not accept extra arguments"):
-            cast("Any", step.run_authenticate)("unexpected")
+            run_authenticate("unexpected")  # pylint: disable=too-many-function-args
         with self.assertRaisesRegex(TypeError, "do not accept extra arguments"):
-            cast("Any", step.run_authenticate)(unexpected=True)
+            run_authenticate(unexpected=True)  # pylint: disable=unexpected-keyword-arg
 
     def test_partial_class_step_preserves_extra_args_without_user_collision(
         self,
