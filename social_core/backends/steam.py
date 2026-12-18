@@ -6,6 +6,7 @@ Steam OpenId backend, docs at:
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+from urllib.parse import urlsplit
 
 from openid.message import OPENID2_NS
 
@@ -79,14 +80,23 @@ class SteamOpenId(OpenIdAuth[ResponseT_co]):
         return None
 
     def _user_id(self, response):
-        if not response.identity_url.startswith(self.URL):
+        identity_url = response.identity_url
+        parsed = urlsplit(identity_url) if isinstance(identity_url, str) else None
+        # Read the account ID from the path, so a query string or fragment is
+        # never part of it and the whole URL, not only its prefix, is checked.
+        if (
+            parsed is None
+            or parsed.scheme != "https"
+            or parsed.hostname != "steamcommunity.com"
+            or not (parsed.path == "/openid" or parsed.path.startswith("/openid/"))
+        ):
             raise AuthResponseError(
                 self,
                 "Openid identifier mismatch",
                 code="invalid_claim",
                 stage="user_info",
             )
-        user_id = response.identity_url.rsplit("/", 1)[-1]
+        user_id = parsed.path.rsplit("/", 1)[-1]
         if not user_id.isdigit():
             raise AuthResponseError(
                 self, "Missing Steam Id", code="missing_claim", stage="user_info"

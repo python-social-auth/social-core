@@ -297,3 +297,58 @@ class SteamOpenIdOpenId1ResponseTest(SteamOpenIdForeignClaimedIdTest):
             if key != "openid.ns"
         }
     )
+
+
+@pytest.mark.parametrize(
+    ("identity_url", "expected"),
+    [
+        ("https://steamcommunity.com/openid/id/76561197960287930", "76561197960287930"),
+        (
+            "https://steamcommunity.com/openid/id/76561197960287930?x=1",
+            "76561197960287930",
+        ),
+        (
+            "https://steamcommunity.com/openid/id/76561197960287930#fragment",
+            "76561197960287930",
+        ),
+    ],
+)
+def test_steam_reads_the_account_id_from_the_path(identity_url, expected) -> None:
+    backend = SteamOpenId(get_backend({}).strategy)
+
+    assert (
+        backend.get_user_id({}, SimpleNamespace(identity_url=identity_url)) == expected
+    )
+
+
+@pytest.mark.parametrize(
+    "identity_url",
+    [
+        "https://steamcommunity.com/openid/id/",
+        "https://steamcommunity.com/openid/id/abc",
+        "https://steamcommunity.com/openid/BROKEN",
+    ],
+)
+def test_steam_reports_a_missing_id_from_the_path(identity_url) -> None:
+    backend = SteamOpenId(get_backend({}).strategy)
+
+    with pytest.raises(AuthResponseError) as caught:
+        backend.get_user_id({}, SimpleNamespace(identity_url=identity_url))
+    assert caught.value.code == "missing_claim"
+
+
+@pytest.mark.parametrize(
+    "identity_url",
+    [
+        "http://steamcommunity.com/openid/id/123",
+        "https://steamcommunity.com.evil.example/openid/id/123",
+        "https://attacker.example/openid/id/123",
+        "https://steamcommunity.com/openidX/id/123",
+    ],
+)
+def test_steam_refuses_identities_outside_its_id_path(identity_url) -> None:
+    backend = SteamOpenId(get_backend({}).strategy)
+
+    with pytest.raises(AuthResponseError) as caught:
+        backend.get_user_id({}, SimpleNamespace(identity_url=identity_url))
+    assert caught.value.code == "invalid_claim"
