@@ -171,6 +171,102 @@ class MailValidationTest(unittest.TestCase):
         self.assertTrue(partial.data[PARTIAL_PIPELINE_ALLOW_EXTERNAL_RESUME])
         send_email_validation.assert_called_once_with(backend, "foo@example.com", token)
 
+    def _validation_backend(self, strategy, **settings):
+        backend = Mock()
+        backend.name = "email"
+        backend.strategy = strategy
+        backend.REQUIRES_EMAIL_VALIDATION = True
+        backend.setting.side_effect = lambda name, default=None: settings.get(
+            name, default
+        )
+        return backend
+
+    def test_linking_association_requires_validation(self) -> None:
+        strategy = TestStrategy(TestStorage)
+        strategy.set_settings({"SOCIAL_AUTH_EMAIL_VALIDATION_URL": "/validate"})
+        backend = self._validation_backend(strategy)
+        user = Mock(email="owner@example.com")
+
+        with patch.object(strategy, "send_email_validation") as send:
+            send.return_value.code = "issued-code"
+            response = call_partial_step(
+                cast("PartialStepWrapper", mail_validation),
+                strategy,
+                backend,
+                0,
+                details={"email": "added@example.com"},
+                is_new=False,
+                new_association=True,
+                user=user,
+            )
+
+        assert isinstance(response, Redirect)
+        self.assertEqual(response.url, "/validate")
+        send.assert_called_once()
+        self.assertEqual(
+            strategy.session_get("email_validation_address"), "added@example.com"
+        )
+
+    def test_linking_association_skips_validation_for_the_owned_address(self) -> None:
+        strategy = TestStrategy(TestStorage)
+        backend = self._validation_backend(strategy)
+        user = Mock(email="owner@example.com")
+
+        with patch.object(strategy, "send_email_validation") as send:
+            response = call_partial_step(
+                cast("PartialStepWrapper", mail_validation),
+                strategy,
+                backend,
+                0,
+                details={"email": "OWNER@example.com"},
+                is_new=False,
+                new_association=True,
+                user=user,
+            )
+
+        self.assertFalse(response)
+        send.assert_not_called()
+
+    def test_known_association_sign_in_skips_validation(self) -> None:
+        strategy = TestStrategy(TestStorage)
+        backend = self._validation_backend(strategy)
+        user = Mock(email="owner@example.com")
+
+        with patch.object(strategy, "send_email_validation") as send:
+            response = call_partial_step(
+                cast("PartialStepWrapper", mail_validation),
+                strategy,
+                backend,
+                0,
+                details={"email": "owner@example.com"},
+                is_new=False,
+                new_association=False,
+                user=user,
+            )
+
+        self.assertFalse(response)
+        send.assert_not_called()
+
+    def test_new_user_sign_in_still_requires_validation(self) -> None:
+        strategy = TestStrategy(TestStorage)
+        strategy.set_settings({"SOCIAL_AUTH_EMAIL_VALIDATION_URL": "/validate"})
+        backend = self._validation_backend(strategy)
+
+        with patch.object(strategy, "send_email_validation") as send:
+            send.return_value.code = "issued-code"
+            response = call_partial_step(
+                cast("PartialStepWrapper", mail_validation),
+                strategy,
+                backend,
+                0,
+                details={"email": "new@example.com"},
+                is_new=True,
+                new_association=True,
+            )
+
+        assert isinstance(response, Redirect)
+        send.assert_called_once()
+
     def test_mail_validation_rejects_code_without_usable_value(self) -> None:
         wrapper = cast("PartialStepWrapper", mail_validation)
         for code in (None, ""):

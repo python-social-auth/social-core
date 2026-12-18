@@ -17,13 +17,30 @@ _CODE_HASH_KEY = "email_validation_code_hash"
 
 @partial_step(save_to_session=True, allow_external_resume=True)
 def mail_validation(
-    backend: BaseAuth[ResponseT], details, is_new=False, *args, **kwargs
+    backend: BaseAuth[ResponseT],
+    details,
+    is_new=False,
+    new_association=False,
+    *args,
+    **kwargs,
 ) -> ResponseT | None:
     requires_validation = backend.REQUIRES_EMAIL_VALIDATION or backend.setting(
         "FORCE_EMAIL_VALIDATION", False
     )
-    send_validation = details.get("email") and (
-        is_new or backend.setting("PASSWORDLESS", False)
+    # A signed-in user linking a provider creates a new association while the
+    # local user already exists, so ``is_new`` is false. The added address still
+    # needs confirmation unless the account already owns it.
+    email = details.get("email")
+    user = kwargs.get("user")
+    owns_email = (
+        isinstance(email, str)
+        and user is not None
+        and str(getattr(user, "email", "") or "").lower() == email.lower()
+    )
+    send_validation = email and (
+        is_new
+        or (new_association and not owns_email)
+        or backend.setting("PASSWORDLESS", False)
     )
     if requires_validation and send_validation:
         # External partial resumes may replay the original validation-link data
