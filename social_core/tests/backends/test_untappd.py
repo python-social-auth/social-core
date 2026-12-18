@@ -94,6 +94,13 @@ class UntappdOAuth2Test(OAuth2Test, OAuth2StateTestMixin, BaseAuthUrlTestMixin):
                 self.assertEqual(caught.exception.stage, stage)
 
 
+def _stub_json(payload):
+    def fake_get_json(*_args, **_kwargs):
+        return payload
+
+    return fake_get_json
+
+
 class UntappdProfileShapeTest(UntappdOAuth2Test):
     """A user-info response without the expected keys fails cleanly."""
 
@@ -109,11 +116,11 @@ class UntappdProfileShapeTest(UntappdOAuth2Test):
         self.assertEqual(ctx.exception.claim, "user")
 
     def test_user_data_without_the_wrapper_raises_response_error(self):
-        self.backend.get_json = lambda *a, **kw: {"meta": {"code": 200}}
+        self.backend.get_json = _stub_json({"meta": {"code": 200}})
         with self.assertRaises(AuthResponseError) as ctx:
             self.backend.user_data("token")
         self.assertEqual(ctx.exception.code, "malformed_response")
 
     def test_user_data_returns_the_inner_response(self):
-        self.backend.get_json = lambda *a, **kw: {"response": {"user": {"id": "1"}}}
+        self.backend.get_json = _stub_json({"response": {"user": {"id": "1"}}})
         self.assertEqual(self.backend.user_data("token"), {"user": {"id": "1"}})
