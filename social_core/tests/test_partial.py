@@ -507,7 +507,7 @@ class ClassBasedPartialStepTestCase(unittest.TestCase):
                 return {}
 
         step = StrictStep(strategy=self.strategy, backend=self.backend)
-        run_authenticate = step.run_authenticate
+        run_authenticate: Any = step.run_authenticate
         with self.assertRaisesRegex(TypeError, "do not accept extra arguments"):
             run_authenticate("unexpected")  # pylint: disable=too-many-function-args
         with self.assertRaisesRegex(TypeError, "do not accept extra arguments"):
