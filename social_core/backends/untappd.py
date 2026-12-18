@@ -155,7 +155,5 @@ class UntappdOAuth2(BaseOAuth2[ResponseT_co]):
         # The response data is buried in the 'response' key
         data = response.get("response")
         if not isinstance(data, dict):
-            raise AuthResponseError(
-                self, code="malformed_response", stage="user_info"
-            )
+            raise AuthResponseError(self, code="malformed_response", stage="user_info")
         return data
