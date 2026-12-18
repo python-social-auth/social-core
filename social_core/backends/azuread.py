@@ -502,6 +502,59 @@ class AzureADOAuth2(BaseOAuth2PKCE[ResponseT_co]):
         data["resource"] = self.setting("RESOURCE")
         return data
 
+    REFRESH_IDENTITY_KEYS: tuple[str, ...] = ("sub", "oid", "tid")
+    _stored_identity: dict[str, str] = {}
+
+    def get_refresh_token_kwargs(self, extra_data: dict[str, Any]) -> dict[str, Any]:
+        """Remember the identity sign-in validated before a token refresh."""
+        self._stored_identity = {
+            key: extra_data[key]
+            for key in self.REFRESH_IDENTITY_KEYS
+            if isinstance(extra_data.get(key), str) and extra_data[key]
+        }
+        return super().get_refresh_token_kwargs(extra_data)
+
+    def refresh_token(self, token: str, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        response = super().refresh_token(token, *args, **kwargs)
+        return self.validate_refreshed_identity(response, self._stored_identity)
+
+    def validate_refreshed_identity(
+        self, response: dict[str, Any], stored_identity: dict[str, str]
+    ) -> dict[str, Any]:
+        """Drop or verify identity claims carried by a token refresh response.
+
+        A refresh response is authenticated for the client, not for the user's
+        identity: only an ID token that verifies may update the stored ``sub``,
+        ``oid`` or ``tid``. Any other identity value in the response is
+        discarded so the identity validated at sign-in is kept, and a
+        refreshed token that names a different identity is refused.
+        """
+        id_token = response.get("id_token")
+        claims: dict[str, Any] = {}
+        if isinstance(id_token, str) and id_token:
+            try:
+                claims = self.validate_and_return_id_token(id_token)
+            except SocialAuthBaseException as error:
+                error.stage = "refresh"
+                raise
+            for key in self.REFRESH_IDENTITY_KEYS:
+                fresh = claims.get(key)
+                stored = stored_identity.get(key)
+                if isinstance(fresh, str) and fresh and stored and stored != fresh:
+                    raise AuthResponseError(
+                        self, claim=key, code="invalid_claim", stage="refresh"
+                    )
+        else:
+            response.pop("id_token", None)
+
+        for key in self.REFRESH_IDENTITY_KEYS:
+            fresh = claims.get(key)
+            if isinstance(fresh, str) and fresh:
+                response[key] = fresh
+            else:
+                response.pop(key, None)
+        return response
+
     def refresh_token_params(self, token, *args, **kwargs):
         client_secret = cast("str | None", self.setting("SECRET"))
         params = {
