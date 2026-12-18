@@ -74,6 +74,7 @@ class ClassBasedPipelineStepTest(unittest.TestCase):
         self.assertEqual(observed["details"], {"email": "alice@example.com"})
         self.assertEqual(observed["pipeline_index"], 0)
         self.assertEqual(observed["extra_args"], ("pos_one", "pos_two"))
+        self.assertEqual(observed["follow_up_args"], ("pos_one", "pos_two"))
         self.assertEqual(observed["extra_kwargs"]["custom_key"], "custom_val")
         self.assertEqual(observed["follow_up_role"], "admin")
 
