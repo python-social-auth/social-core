@@ -139,7 +139,7 @@ class OpenIdConnectTest(
         issuer=None,
         at_hash=None,
         subject=None,
-        access_token: str | None = "foobar",  # ruff: ignore[hardcoded-password-default]
+        access_token: str | None = "foobar",  # ruff: ignore[hardcoded-password-parameter-default]
         refresh_token: str | None = None,
         include_nonce: bool = True,
         auth_time: int | None = None,
@@ -250,7 +250,7 @@ class OpenIdConnectTest(
 
     def refresh_response(self, **id_token_kwargs) -> str:
         return self.prepare_access_token_body(
-            access_token="refreshed-access-token",  # ruff: ignore[hardcoded-password-func-arg]
+            access_token="refreshed-access-token",  # ruff: ignore[hardcoded-password-argument]
             include_nonce=False,
             **id_token_kwargs,
         )

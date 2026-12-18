@@ -78,6 +78,10 @@ class OpenSUSEOpenIdConnectTest(OpenIdConnectTest[OpenSUSEOpenIdConnect[Redirect
         with assert_auth_error(self, AuthResponseError, "invalid_claim") as caught:
             self.do_login()
         self.assertEqual(caught.exception.stage, "user_info")
+        self.assertEqual(caught.exception.claim, "sub")
+        self.assertEqual(
+            caught.exception.context["reason"], "userinfo_subject_mismatch"
+        )
 
     def test_required_settings(self) -> None:
         for setting in ("OIDC_ENDPOINT", "KEY", "SECRET"):
