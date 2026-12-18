@@ -1006,7 +1006,12 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
         id_token_sub = self.id_token.get("sub") if self.id_token is not None else None
         if userinfo["sub"] != id_token_sub:
             raise AuthResponseError(
-                self, "Invalid UserInfo sub", code="invalid_claim", stage="user_info"
+                self,
+                "Invalid UserInfo sub",
+                code="invalid_claim",
+                claim="sub",
+                stage="user_info",
+                context={"reason": "userinfo_subject_mismatch"},
             )
 
         return userinfo
