@@ -21,8 +21,8 @@ class Fence(OpenIdConnectAuth[ResponseT_co]):
     VALIDATE_AT_HASH: bool = False
 
     def _url(self, path):
-        endpoint = self.OIDC_ENDPOINT
-        if endpoint is None:
+        endpoint = self.oidc_endpoint()
+        if not endpoint:
             raise AuthConfigurationError(
                 self, code="missing_setting", parameter="OIDC_ENDPOINT"
             )
