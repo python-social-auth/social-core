@@ -8,6 +8,7 @@ from unittest.mock import Mock, patch
 from social_core.backends.base import BaseAuth
 from social_core.backends.oauth import BaseOAuth2
 from social_core.exceptions import AuthSessionError
+from social_core.pipeline.base import BasePipelineStep
 from social_core.pipeline.partial import partial, partial_step
 from social_core.pipeline.utils import partial_store
 from social_core.utils import (
@@ -354,3 +355,195 @@ class OAuth2PendingCallbackTestCase(unittest.TestCase):
         self.assertTrue(backend.answers_pending_request({"state": [state]}))
         self.assertFalse(backend.answers_pending_request({"state": ["other", state]}))
         self.assertFalse(backend.answers_pending_request({"state": []}))
+
+
+class ClassBasedPartialStepTestCase(unittest.TestCase):
+    """Verify @partial and @partial_step decorators on BasePipelineStep methods."""
+
+    def setUp(self) -> None:
+        TestPartial.reset_cache()
+        User.reset_cache()
+        self.addCleanup(TestPartial.reset_cache)
+        self.addCleanup(User.reset_cache)
+        self.strategy = TestStrategy(TestStorage)
+        self.backend = BaseAuth(self.strategy)
+
+    def test_partial_decorator_on_run_authenticate_pauses_and_resumes(self) -> None:
+        """Verify @partial on run_authenticate pauses, stores state, and resumes.
+
+        Ensures class-based steps receive self.current_partial, persist the
+        token to the session on non-dict returns, and resume at the paused step.
+        """
+        observed_tokens: list[str] = []
+
+        class PauseAuthStep(BasePipelineStep):
+            @partial
+            def run_authenticate(self) -> HTMLResponse | dict[str, Any]:  # pyright: ignore[reportIncompatibleMethodOverride]
+                assert self.current_partial is not None
+                observed_tokens.append(self.current_partial.token)
+                if not self.response.get("confirmed"):
+                    return HTMLResponse("confirm")
+                return {"step_done": True}
+
+        def finish_step(**kwargs: Any) -> dict[str, Any]:
+            return {"finished": True, "had_step_done": kwargs.get("step_done")}
+
+        with patch(
+            "social_core.backends.base.module_member",
+            side_effect=[PauseAuthStep, PauseAuthStep, finish_step],
+        ):
+            paused_response = self.backend.pipeline(
+                ["pause_step", "finish_step"],
+                response={"confirmed": False},
+            )
+            self.assertIsInstance(paused_response, HTMLResponse)
+            token = self.strategy.session_get(PARTIAL_TOKEN_SESSION_NAME)
+            self.assertIsNotNone(token)
+            assert token is not None
+            self.assertEqual(token, observed_tokens[0])
+
+            loaded = self.backend.strategy.storage.partial.load(token)
+            self.assertIsNotNone(loaded)
+            assert loaded is not None
+            self.assertFalse(loaded.data[PARTIAL_PIPELINE_ALLOW_EXTERNAL_RESUME])
+
+            resumed = partial_pipeline_data(self.backend)
+            self.assertIsNotNone(resumed)
+            assert resumed is not None
+            resumed.kwargs["response"] = {"confirmed": True}
+            final_result = self.backend.run_pipeline(
+                ["pause_step", "finish_step"],
+                resumed.next_step,
+                *resumed.args,
+                **resumed.kwargs,
+            )
+
+        self.assertIsInstance(final_result, dict)
+        assert isinstance(final_result, dict)
+        self.assertTrue(final_result["finished"])
+        self.assertTrue(final_result["had_step_done"])
+
+    def test_partial_step_on_run_disconnect_and_external_resume(self) -> None:
+        """Verify @partial_step options work on run_disconnect methods.
+
+        Ensures save_to_session=False and allow_external_resume=True are honored
+        with pipeline_type='disconnect' when pausing a disconnect CBPS.
+        """
+
+        class PauseDisconnectStep(BasePipelineStep):
+            @partial_step(save_to_session=False, allow_external_resume=True)
+            def run_disconnect(self) -> HTMLResponse:  # pyright: ignore[reportIncompatibleMethodOverride]
+                assert self.current_partial is not None
+                return HTMLResponse(f"token={self.current_partial.token}")
+
+        user = User("dave")
+        self.strategy.set_settings({"SOCIAL_AUTH_DISCONNECT_PIPELINE": ["pause_disc"]})
+        with patch(
+            "social_core.backends.base.module_member",
+            return_value=PauseDisconnectStep,
+        ):
+            response = self.backend.disconnect(user=user)
+
+        self.assertIsInstance(response, HTMLResponse)
+        assert isinstance(response, HTMLResponse)
+        self.assertIsNone(self.strategy.session_get(PARTIAL_TOKEN_SESSION_NAME))
+        token = response.content.split("=", maxsplit=1)[1]
+        stored = TestPartial.load(token)
+        self.assertIsNotNone(stored)
+        assert stored is not None
+        self.assertTrue(stored.data[PARTIAL_PIPELINE_ALLOW_EXTERNAL_RESUME])
+        self.assertEqual(stored.pipeline_type, "disconnect")
+
+    def test_partial_dict_return_does_not_store_partial(self) -> None:
+        """Verify @partial does not persist state when a CBPS returns a dict.
+
+        Ensures continuing steps do not leave stale partial tokens in the
+        session or storage when no pause response is returned.
+        """
+
+        class ContinueStep(BasePipelineStep):
+            @partial
+            def run_authenticate(self) -> dict[str, Any]:  # pyright: ignore[reportIncompatibleMethodOverride]
+                assert self.current_partial is not None
+                return {"ok": True}
+
+        with patch(
+            "social_core.backends.base.module_member",
+            return_value=ContinueStep,
+        ):
+            result = self.backend.run_pipeline(["continue_step"])
+
+        self.assertIsInstance(result, dict)
+        assert isinstance(result, dict)
+        self.assertTrue(result["ok"])
+        self.assertIsNone(self.strategy.session_get(PARTIAL_TOKEN_SESSION_NAME))
+        self.assertEqual(TestPartial.cache, {})
+
+    def test_partial_class_step_requires_strategy_and_backend(self) -> None:
+        """Verify @partial raises TypeError if strategy or backend is missing.
+
+        Ensures calling a partial-decorated CBPS method outside a pipeline
+        without strategy/backend fails explicitly instead of crashing later.
+        """
+
+        class MissingContextStep(BasePipelineStep):
+            @partial
+            def run_authenticate(self) -> dict[str, Any]:  # pyright: ignore[reportIncompatibleMethodOverride]
+                return {}
+
+        step = MissingContextStep()
+        with self.assertRaises(TypeError):
+            step.run_authenticate()
+
+    def test_partial_class_step_rejects_extra_call_arguments(self) -> None:
+        """Verify @partial CBPS methods fail clearly when called with extra args.
+
+        Ensures passing unexpected positional or keyword arguments raises a clear
+        TypeError rather than falling through to the function-step wrapper.
+        """
+
+        class StrictStep(BasePipelineStep):
+            @partial
+            def run_authenticate(self) -> dict[str, Any]:  # pyright: ignore[reportIncompatibleMethodOverride]
+                return {}
+
+        step = StrictStep(strategy=self.strategy, backend=self.backend)
+        run_authenticate: Any = step.run_authenticate
+        with self.assertRaisesRegex(TypeError, "do not accept extra arguments"):
+            run_authenticate("unexpected")  # pylint: disable=too-many-function-args
+        with self.assertRaisesRegex(TypeError, "do not accept extra arguments"):
+            run_authenticate(unexpected=True)  # pylint: disable=unexpected-keyword-arg
+
+    def test_partial_class_step_preserves_extra_args_without_user_collision(
+        self,
+    ) -> None:
+        """Verify @partial CBPS forwards non-empty extra_args to partial_prepare.
+
+        Ensures positional pipeline args do not collide with the user parameter
+        when reconstructing partial state.
+        """
+
+        class ExtraArgsStep(BasePipelineStep):
+            @partial
+            def run_authenticate(self) -> HTMLResponse:  # pyright: ignore[reportIncompatibleMethodOverride]
+                assert self.current_partial is not None
+                return HTMLResponse(f"token={self.current_partial.token}")
+
+        user = User("eve")
+        step = ExtraArgsStep(
+            "extra_pos",
+            strategy=self.strategy,
+            backend=self.backend,
+            user=user,
+            response={"id": "1"},
+            details={},
+            pipeline_index=0,
+        )
+        response = step.run_authenticate()
+        self.assertIsInstance(response, HTMLResponse)
+        assert isinstance(response, HTMLResponse)
+        token = response.content.split("=", maxsplit=1)[1]
+        stored = TestPartial.load(token)
+        self.assertIsNotNone(stored)
+        assert stored is not None
+        self.assertEqual(stored.args, ["extra_pos"])
