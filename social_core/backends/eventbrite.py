@@ -1,7 +1,7 @@
-from operator import itemgetter
 from typing import Any
 
 from social_core.backends.base import ResponseT_co
+from social_core.exceptions import AuthResponseError
 
 from .oauth import BaseOAuth2
 
@@ -19,11 +19,30 @@ class EventbriteOAuth2(BaseOAuth2[ResponseT_co]):
 
     def get_primary_email(self, response) -> dict[str, Any]:
         """Return the primary address entry of an Eventbrite metadata response"""
-        return next(iter(filter(itemgetter("primary"), response["emails"])))
+        emails = response.get("emails") if isinstance(response, dict) else None
+        if not isinstance(emails, list):
+            raise AuthResponseError(
+                self, code="missing_claim", claim="emails", stage="user_info"
+            )
+        # A profile without a primary entry cannot identify the account, so
+        # report it instead of failing inside the pipeline with StopIteration.
+        for entry in emails:
+            if isinstance(entry, dict) and entry.get("primary"):
+                return entry
+        raise AuthResponseError(
+            self, code="missing_claim", claim="emails.primary", stage="user_info"
+        )
 
     def get_user_details(self, response):
         """Return user details from an Eventbrite metadata response"""
-        email = self.get_primary_email(response)["email"]
+        email = self.get_primary_email(response).get("email")
+        if not isinstance(email, str) or not email:
+            raise AuthResponseError(
+                self,
+                code="missing_claim",
+                claim="emails.primary.email",
+                stage="user_info",
+            )
 
         return {
             "username": email,
