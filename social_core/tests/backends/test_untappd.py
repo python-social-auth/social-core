@@ -114,12 +114,14 @@ class UntappdProfileShapeTest(UntappdOAuth2Test):
         with self.assertRaises(AuthResponseError) as ctx:
             self.backend.get_user_details({"user": "not-a-dict"})
         self.assertEqual(ctx.exception.claim, "user")
+        self.assertEqual(ctx.exception.code, "missing_claim")
 
     def test_user_data_without_the_wrapper_raises_response_error(self):
         self.backend.get_json = _stub_json({"meta": {"code": 200}})
         with self.assertRaises(AuthResponseError) as ctx:
             self.backend.user_data("token")
         self.assertEqual(ctx.exception.code, "malformed_response")
+        self.assertEqual(ctx.exception.stage, "user_info")
 
     def test_user_data_returns_the_inner_response(self):
         self.backend.get_json = _stub_json({"response": {"user": {"id": "1"}}})
