@@ -38,10 +38,12 @@ class ClassBasedPipelineStepTest(unittest.TestCase):
                 observed["response"] = self.response
                 observed["details"] = self.details
                 observed["pipeline_index"] = self.pipeline_index
+                observed["extra_args"] = self.extra_args
                 observed["extra_kwargs"] = self.extra_kwargs
                 return {"captured": True, "role": "admin"}
 
-        def follow_up_step(**kwargs: Any) -> dict[str, Any]:
+        def follow_up_step(*args: Any, **kwargs: Any) -> dict[str, Any]:
+            observed["follow_up_args"] = args
             observed["follow_up_role"] = kwargs.get("role")
             return {"finished": True}
 
@@ -52,6 +54,9 @@ class ClassBasedPipelineStepTest(unittest.TestCase):
         ):
             result = self.backend.run_pipeline(
                 ["capture_step", "follow_up"],
+                0,
+                "pos_one",
+                "pos_two",
                 user=user,
                 response={"id": "42"},
                 details={"email": "alice@example.com"},
@@ -68,6 +73,7 @@ class ClassBasedPipelineStepTest(unittest.TestCase):
         self.assertEqual(observed["response"], {"id": "42"})
         self.assertEqual(observed["details"], {"email": "alice@example.com"})
         self.assertEqual(observed["pipeline_index"], 0)
+        self.assertEqual(observed["extra_args"], ("pos_one", "pos_two"))
         self.assertEqual(observed["extra_kwargs"]["custom_key"], "custom_val")
         self.assertEqual(observed["follow_up_role"], "admin")
 
@@ -206,14 +212,29 @@ class ClassBasedPipelineStepTest(unittest.TestCase):
         class SampleStep(BasePipelineStep):
             pass
 
+        class StructuralStep:
+            def __init__(self, *args: Any, **kwargs: Any) -> None:
+                pass
+
+            def run_authenticate(self) -> None:
+                return None
+
+            def run_disconnect(self) -> None:
+                return None
+
+        class IncompleteStructuralStep:
+            def run_authenticate(self) -> None:
+                return None
+
         user = User("carol")
         step_instance = SampleStep(
             strategy=self.strategy, backend=self.backend, user=user
         )
-        self.assertIsInstance(step_instance, PipelineStepProtocol)
+        self.assertIsInstance(StructuralStep(), PipelineStepProtocol)
+        self.assertNotIsInstance(IncompleteStructuralStep(), PipelineStepProtocol)
         self.assertEqual(
             repr(step_instance),
-            f"<SampleStep backend={self.backend.name} user={user.id}>",
+            f"<SampleStep backend={self.backend.name} user=authenticated>",
         )
         empty_step = SampleStep()
         self.assertEqual(

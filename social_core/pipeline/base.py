@@ -29,20 +29,22 @@ class BasePipelineStep:
 
     def __init__(
         self,
+        *args: Any,
         strategy: BaseStrategy[Any] | None = None,
         backend: BaseAuth[Any] | None = None,
         user: Any | None = None,
         response: dict[str, Any] | None = None,
         details: dict[str, Any] | None = None,
         pipeline_index: int = 0,
-        *args: Any,
         **kwargs: Any,
     ) -> None:
         """Initialize the step with the current pipeline context.
 
-        Parameters default to ``None`` / ``0`` so steps can be instantiated
-        directly in isolated unit tests without synthesizing the full pipeline
-        context.
+        Context parameters are keyword-only so positional pipeline ``*args``
+        forwarded by ``run_pipeline`` bind cleanly to ``self.extra_args``
+        without colliding with ``strategy``. Parameters default to ``None`` /
+        ``0`` so steps can be instantiated directly in isolated unit tests
+        without synthesizing the full pipeline context.
         """
         self.strategy = strategy
         self.backend = backend
@@ -67,11 +69,9 @@ class BasePipelineStep:
         raise NotImplementedError("Subclasses must implement run_disconnect().")
 
     def __repr__(self) -> str:
-        """Return a concise representation for logging and debugging."""
+        """Return a concise, non-PII representation for logging and debugging."""
         backend_name = getattr(self.backend, "name", "unknown")
-        user_repr = getattr(
-            self.user,
-            "pk",
-            getattr(self.user, "id", getattr(self.user, "username", "anonymous")),
-        )
-        return f"<{self.__class__.__name__} backend={backend_name} user={user_repr}>"
+        # Avoid logging user IDs or usernames so exception/debug output never
+        # leaks local user identifiers or personal data.
+        user_status = "authenticated" if self.user is not None else "anonymous"
+        return f"<{self.__class__.__name__} backend={backend_name} user={user_status}>"

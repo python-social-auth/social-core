@@ -477,6 +477,7 @@ class ClassBasedPartialStepTestCase(unittest.TestCase):
         assert isinstance(result, dict)
         self.assertTrue(result["ok"])
         self.assertIsNone(self.strategy.session_get(PARTIAL_TOKEN_SESSION_NAME))
+        self.assertEqual(TestPartial.cache, {})
 
     def test_partial_class_step_requires_strategy_and_backend(self) -> None:
         """Verify @partial raises TypeError if strategy or backend is missing.
@@ -530,13 +531,13 @@ class ClassBasedPartialStepTestCase(unittest.TestCase):
 
         user = User("eve")
         step = ExtraArgsStep(
-            self.strategy,
-            self.backend,
-            user,
-            {"id": "1"},
-            {},
-            0,
             "extra_pos",
+            strategy=self.strategy,
+            backend=self.backend,
+            user=user,
+            response={"id": "1"},
+            details={},
+            pipeline_index=0,
         )
         response = step.run_authenticate()
         self.assertIsInstance(response, HTMLResponse)
