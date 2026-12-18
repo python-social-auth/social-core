@@ -1,5 +1,7 @@
 import json
 
+from social_core.exceptions import AuthResponseError
+
 from .oauth import BaseAuthUrlTestMixin, OAuth2Test
 
 
@@ -91,3 +93,37 @@ class FoursquareOAuth2Test(OAuth2Test, BaseAuthUrlTestMixin):
 
     def test_partial_pipeline(self) -> None:
         self.do_partial_pipeline()
+
+
+class FoursquareProfileShapeTest(OAuth2Test):
+    """A profile that does not carry the expected keys fails cleanly."""
+
+    backend_path = "social_core.backends.foursquare.FoursquareOAuth2"
+    user_data_url = "https://api.foursquare.com/v2/users/self"
+    expected_username = "FooBar"
+    access_token_body = json.dumps({"access_token": "foobar", "token_type": "bearer"})
+    user_data_body = json.dumps({"response": {"user": {"id": "1"}}})
+
+    def test_missing_user_raises_response_error(self):
+        with self.assertRaises(AuthResponseError) as ctx:
+            self.backend.get_user_details({"response": {}})
+        self.assertEqual(ctx.exception.claim, "user")
+        self.assertEqual(ctx.exception.code, "missing_claim")
+
+    def test_response_without_the_wrapper_raises_response_error(self):
+        with self.assertRaises(AuthResponseError) as ctx:
+            self.backend.get_user_details({"meta": {"code": 200}})
+        self.assertEqual(ctx.exception.claim, "user")
+
+    def test_user_without_contact_keeps_an_empty_email(self):
+        details = self.backend.get_user_details(
+            {"response": {"user": {"firstName": "Foo", "lastName": "Bar"}}}
+        )
+        self.assertEqual(details["email"], "")
+        self.assertEqual(details["username"], "Foo Bar")
+
+    def test_contact_without_email_keeps_an_empty_email(self):
+        details = self.backend.get_user_details(
+            {"response": {"user": {"contact": {}, "firstName": "Foo"}}}
+        )
+        self.assertEqual(details["email"], "")
