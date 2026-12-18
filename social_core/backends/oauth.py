@@ -754,16 +754,19 @@ class BaseOAuth2(OAuthAuth[ResponseT_co]):
         return self.strategy.authenticate(*args, **kwargs)
 
     def refresh_token_params(self, token: str, *args, **kwargs) -> dict[str, str]:
-        client_id, client_secret = self.get_key_and_secret()
-        return {
-            "refresh_token": token,
-            "grant_type": "refresh_token",
-            "client_id": client_id,
-            "client_secret": client_secret,
-        }
+        params = {"refresh_token": token, "grant_type": "refresh_token"}
+        if self.refresh_token_auth() is None:
+            client_id, client_secret = self.get_key_and_secret()
+            params.update({"client_id": client_id, "client_secret": client_secret})
+        return params
 
-    def refresh_token_auth(self) -> AuthBase | None:
-        return None
+    def refresh_token_auth(self) -> tuple[str, str] | AuthBase | None:
+        """Authenticate the client in the same way as the code exchange."""
+        try:
+            return self.auth_complete_credentials()
+        except SocialAuthBaseException as error:
+            error.stage = "refresh"
+            raise
 
     def process_refresh_token_response(self, response, *args, **kwargs) -> dict:
         data = response.json()
