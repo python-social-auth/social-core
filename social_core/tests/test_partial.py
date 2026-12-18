@@ -358,6 +358,8 @@ class OAuth2PendingCallbackTestCase(unittest.TestCase):
 
 
 class ClassBasedPartialStepTestCase(unittest.TestCase):
+    """Verify @partial and @partial_step decorators on BasePipelineStep methods."""
+
     def setUp(self) -> None:
         TestPartial.reset_cache()
         User.reset_cache()
@@ -367,6 +369,11 @@ class ClassBasedPartialStepTestCase(unittest.TestCase):
         self.backend = BaseAuth(self.strategy)
 
     def test_partial_decorator_on_run_authenticate_pauses_and_resumes(self) -> None:
+        """Verify @partial on run_authenticate pauses, stores state, and resumes.
+
+        Ensures class-based steps receive self.current_partial, persist the
+        token to the session on non-dict returns, and resume at the paused step.
+        """
         observed_tokens: list[str] = []
 
         class PauseAuthStep(BasePipelineStep):
@@ -417,6 +424,12 @@ class ClassBasedPartialStepTestCase(unittest.TestCase):
         self.assertTrue(final_result["had_step_done"])
 
     def test_partial_step_on_run_disconnect_and_external_resume(self) -> None:
+        """Verify @partial_step options work on run_disconnect methods.
+
+        Ensures save_to_session=False and allow_external_resume=True are honored
+        with pipeline_type='disconnect' when pausing a disconnect CBPS.
+        """
+
         class PauseDisconnectStep(BasePipelineStep):
             @partial_step(save_to_session=False, allow_external_resume=True)
             def run_disconnect(self) -> HTMLResponse:  # pyright: ignore[reportIncompatibleMethodOverride]
@@ -442,6 +455,12 @@ class ClassBasedPartialStepTestCase(unittest.TestCase):
         self.assertEqual(stored.pipeline_type, "disconnect")
 
     def test_partial_dict_return_does_not_store_partial(self) -> None:
+        """Verify @partial does not persist state when a CBPS returns a dict.
+
+        Ensures continuing steps do not leave stale partial tokens in the
+        session or storage when no pause response is returned.
+        """
+
         class ContinueStep(BasePipelineStep):
             @partial
             def run_authenticate(self) -> dict[str, Any]:  # pyright: ignore[reportIncompatibleMethodOverride]
@@ -460,6 +479,12 @@ class ClassBasedPartialStepTestCase(unittest.TestCase):
         self.assertIsNone(self.strategy.session_get(PARTIAL_TOKEN_SESSION_NAME))
 
     def test_partial_class_step_requires_strategy_and_backend(self) -> None:
+        """Verify @partial raises TypeError if strategy or backend is missing.
+
+        Ensures calling a partial-decorated CBPS method outside a pipeline
+        without strategy/backend fails explicitly instead of crashing later.
+        """
+
         class MissingContextStep(BasePipelineStep):
             @partial
             def run_authenticate(self) -> dict[str, Any]:  # pyright: ignore[reportIncompatibleMethodOverride]

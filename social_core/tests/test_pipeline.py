@@ -797,6 +797,8 @@ class TestLowerCaseEmailOverride(BaseActionTest):
 
 
 class ClassBasedPipelineStepTest(unittest.TestCase):
+    """Verify class-based pipeline step dispatch and backwards compatibility."""
+
     def setUp(self) -> None:
         User.reset_cache()
         TestUserSocialAuth.reset_cache()
@@ -806,6 +808,11 @@ class ClassBasedPipelineStepTest(unittest.TestCase):
         self.backend: BaseAuth[object] = BaseAuth(self.strategy)
 
     def test_authentication_step_merges_dict_and_mixes_with_functions(self) -> None:
+        """Verify CBPS receives full context and merges outputs with function steps.
+
+        Ensures existing function-based steps can seamlessly coexist with
+        class-based steps in the same pipeline without changing data flow.
+        """
         observed: dict[str, Any] = {}
 
         class CaptureStep(BasePipelineStep):
@@ -850,6 +857,12 @@ class ClassBasedPipelineStepTest(unittest.TestCase):
         self.assertEqual(observed["follow_up_role"], "admin")
 
     def test_falsy_return_continues_and_response_halts_authentication(self) -> None:
+        """Verify None/falsy CBPS outputs continue while responses halt execution.
+
+        Ensures CBPS return semantics match function-based steps so redirects or
+        HTTP responses stop subsequent steps from running.
+        """
+
         class NoOpStep(BasePipelineStep):
             def run_authenticate(self) -> None:
                 return None
@@ -871,6 +884,11 @@ class ClassBasedPipelineStepTest(unittest.TestCase):
         never_called.assert_not_called()
 
     def test_dual_entrypoint_dispatches_authenticate_and_disconnect(self) -> None:
+        """Verify a single CBPS class dispatches to run_authenticate vs run_disconnect.
+
+        Ensures pipeline_type drives entrypoint selection so shared logic can
+        live in one class across both authentication and disconnect pipelines.
+        """
         calls: list[str] = []
 
         class DualStep(BasePipelineStep):
@@ -896,6 +914,12 @@ class ClassBasedPipelineStepTest(unittest.TestCase):
         self.assertEqual(calls, ["authenticate", "disconnect"])
 
     def test_disconnect_non_dict_response_halts_pipeline(self) -> None:
+        """Verify non-dict responses from run_disconnect halt the disconnect pipeline.
+
+        Ensures disconnect confirmation or redirect flows stop remaining steps
+        just like function-based disconnect steps.
+        """
+
         class HaltDisconnectStep(BasePipelineStep):
             def run_disconnect(self) -> Redirect:
                 return Redirect("/confirm-disconnect")
@@ -916,6 +940,12 @@ class ClassBasedPipelineStepTest(unittest.TestCase):
         never_called.assert_not_called()
 
     def test_unimplemented_entrypoints_raise_not_implemented_error(self) -> None:
+        """Verify unimplemented run_authenticate/run_disconnect raise NotImplementedError.
+
+        Ensures misconfigured steps wired into a pipeline whose entrypoint they
+        do not implement fail loudly instead of silently no-oping.
+        """
+
         class IncompleteStep(BasePipelineStep):
             pass
 
@@ -929,6 +959,11 @@ class ClassBasedPipelineStepTest(unittest.TestCase):
                 self.backend.disconnect()
 
     def test_non_subclass_callable_with_run_authenticate_uses_call(self) -> None:
+        """Verify callable classes not inheriting BasePipelineStep still use __call__.
+
+        Ensures explicit inheritance is required for CBPS dispatch so existing
+        callable classes with helper methods remain backwards compatible.
+        """
         calls: list[str] = []
 
         class CallableWithHelper:
@@ -947,6 +982,12 @@ class ClassBasedPipelineStepTest(unittest.TestCase):
         self.assertEqual(calls, ["call"])
 
     def test_protocol_and_repr(self) -> None:
+        """Verify PipelineStepProtocol runtime matching and BasePipelineStep.__repr__.
+
+        Ensures structural typing works for static/runtime checks and __repr__
+        provides safe, readable context even when backend or user is omitted.
+        """
+
         class SampleStep(BasePipelineStep):
             def run_authenticate(self) -> None:
                 return None
