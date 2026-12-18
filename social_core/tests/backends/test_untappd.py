@@ -92,3 +92,28 @@ class UntappdOAuth2Test(OAuth2Test, OAuth2StateTestMixin, BaseAuthUrlTestMixin):
                         self.backend.user_data("token")
                 self.assertEqual(caught.exception.code, "malformed_response")
                 self.assertEqual(caught.exception.stage, stage)
+
+
+class UntappdProfileShapeTest(UntappdOAuth2Test):
+    """A user-info response without the expected keys fails cleanly."""
+
+    def test_missing_user_raises_response_error(self):
+        with self.assertRaises(AuthResponseError) as ctx:
+            self.backend.get_user_details({"meta": {"code": 200}})
+        self.assertEqual(ctx.exception.claim, "user")
+        self.assertEqual(ctx.exception.code, "missing_claim")
+
+    def test_user_that_is_not_a_mapping_raises_response_error(self):
+        with self.assertRaises(AuthResponseError) as ctx:
+            self.backend.get_user_details({"user": "not-a-dict"})
+        self.assertEqual(ctx.exception.claim, "user")
+
+    def test_user_data_without_the_wrapper_raises_response_error(self):
+        self.backend.get_json = lambda *a, **kw: {"meta": {"code": 200}}
+        with self.assertRaises(AuthResponseError) as ctx:
+            self.backend.user_data("token")
+        self.assertEqual(ctx.exception.code, "malformed_response")
+
+    def test_user_data_returns_the_inner_response(self):
+        self.backend.get_json = lambda *a, **kw: {"response": {"user": {"id": "1"}}}
+        self.assertEqual(self.backend.user_data("token"), {"user": {"id": "1"}})
