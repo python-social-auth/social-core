@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   has not confirmed cannot satisfy an email or domain allowlist.
 - Exclude Azure AD B2C's shared placeholder subjects from the legacy identifier
   lookup, so an association stored under one cannot be selected for migration.
+- Report a Monzo profile without an account description as a response error
+  instead of failing the pipeline with `IndexError` or `KeyError`.
 
 ## [7.4.0](https://github.com/python-social-auth/social-core/releases/tag/7.4.0) - 2026-12-10
 
