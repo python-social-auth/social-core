@@ -6,6 +6,7 @@ Foursquare OAuth2 backend, docs at:
 from typing import Any
 
 from social_core.backends.base import ResponseT_co
+from social_core.exceptions import AuthResponseError
 
 from .oauth import BaseOAuth2
 
@@ -23,8 +24,16 @@ class FoursquareOAuth2(BaseOAuth2[ResponseT_co]):
 
     def get_user_details(self, response):
         """Return user details from Foursquare account"""
-        info = response["response"]["user"]
-        email = info["contact"]["email"]
+        data = response.get("response")
+        info = data.get("user") if isinstance(data, dict) else None
+        if not isinstance(info, dict):
+            raise AuthResponseError(
+                self, claim="user", code="missing_claim", stage="pipeline"
+            )
+        contact = info.get("contact")
+        email = contact.get("email", "") if isinstance(contact, dict) else ""
+        if not isinstance(email, str):
+            email = ""
         fullname = None
         first_name = info.get("firstName")
         last_name = info.get("lastName")
