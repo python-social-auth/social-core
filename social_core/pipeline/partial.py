@@ -160,17 +160,20 @@ def partial_step(
                     "Partial class-based pipeline steps require strategy and backend."
                 )
             # Reconstruct the pipeline kwargs expected by partial_prepare so
-            # resuming the partial restores the full step context.
+            # resuming the partial restores the full step context. Pass user and
+            # social positionally so non-empty extra_args cannot collide with them.
             partial_kwargs = {
                 **step_obj.extra_kwargs,
-                "user": step_obj.user,
                 "response": step_obj.response,
                 "details": step_obj.details,
             }
+            social = partial_kwargs.pop("social", None)
             current_partial = partial_prepare(
                 step_obj.strategy,
                 step_obj.backend,
                 step_obj.pipeline_index,
+                step_obj.user,
+                social,
                 *step_obj.extra_args,
                 **partial_kwargs,
             )
@@ -188,8 +191,13 @@ def partial_step(
         @wraps(func)
         def wrapper(*args: Any, **kwargs: Any) -> dict[str, Any] | _ResponseT:
             # Bound methods on BasePipelineStep pass only `self` positionally;
-            # all other calls follow the function-based step signature.
-            if len(args) == 1 and not kwargs and isinstance(args[0], BasePipelineStep):
+            # reject unexpected extra arguments explicitly instead of falling
+            # through to the function-based step signature.
+            if len(args) >= 1 and isinstance(args[0], BasePipelineStep):
+                if len(args) > 1 or kwargs:
+                    raise TypeError(
+                        "Partial class-based pipeline step methods do not accept extra arguments."
+                    )
                 return _run_class_step(args[0])
             return _run_function_step(*args, **kwargs)
 

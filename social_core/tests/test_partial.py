@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import Mock, patch
 
 from social_core.backends.base import BaseAuth
@@ -493,3 +493,55 @@ class ClassBasedPartialStepTestCase(unittest.TestCase):
         step = MissingContextStep()
         with self.assertRaises(TypeError):
             step.run_authenticate()
+
+    def test_partial_class_step_rejects_extra_call_arguments(self) -> None:
+        """Verify @partial CBPS methods fail clearly when called with extra args.
+
+        Ensures passing unexpected positional or keyword arguments raises a clear
+        TypeError rather than falling through to the function-step wrapper.
+        """
+
+        class StrictStep(BasePipelineStep):
+            @partial
+            def run_authenticate(self) -> dict[str, Any]:  # pyright: ignore[reportIncompatibleMethodOverride]
+                return {}
+
+        step = StrictStep(strategy=self.strategy, backend=self.backend)
+        with self.assertRaisesRegex(TypeError, "do not accept extra arguments"):
+            cast("Any", step.run_authenticate)("unexpected")
+        with self.assertRaisesRegex(TypeError, "do not accept extra arguments"):
+            cast("Any", step.run_authenticate)(unexpected=True)
+
+    def test_partial_class_step_preserves_extra_args_without_user_collision(
+        self,
+    ) -> None:
+        """Verify @partial CBPS forwards non-empty extra_args to partial_prepare.
+
+        Ensures positional pipeline args do not collide with the user parameter
+        when reconstructing partial state.
+        """
+
+        class ExtraArgsStep(BasePipelineStep):
+            @partial
+            def run_authenticate(self) -> HTMLResponse:  # pyright: ignore[reportIncompatibleMethodOverride]
+                assert self.current_partial is not None
+                return HTMLResponse(f"token={self.current_partial.token}")
+
+        user = User("eve")
+        step = ExtraArgsStep(
+            self.strategy,
+            self.backend,
+            user,
+            {"id": "1"},
+            {},
+            0,
+            "extra_pos",
+        )
+        response = step.run_authenticate()
+        self.assertIsInstance(response, HTMLResponse)
+        assert isinstance(response, HTMLResponse)
+        token = response.content.split("=", maxsplit=1)[1]
+        stored = TestPartial.load(token)
+        self.assertIsNotNone(stored)
+        assert stored is not None
+        self.assertEqual(stored.args, ["extra_pos"])
