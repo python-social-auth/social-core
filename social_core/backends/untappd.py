@@ -120,7 +120,11 @@ class UntappdOAuth2(BaseOAuth2[ResponseT_co]):
     def get_user_details(self, response):
         """Return user details from an Untappd account"""
         # Start with the user data as it was returned
-        user_data = response["user"]
+        user_data = response.get("user")
+        if not isinstance(user_data, dict):
+            raise AuthResponseError(
+                self, claim="user", code="missing_claim", stage="pipeline"
+            )
 
         # Make a few updates to match expected key names
         user_data.update(
@@ -149,4 +153,9 @@ class UntappdOAuth2(BaseOAuth2[ResponseT_co]):
         self._process_error(response, stage="user_info")
 
         # The response data is buried in the 'response' key
-        return response["response"]
+        data = response.get("response")
+        if not isinstance(data, dict):
+            raise AuthResponseError(
+                self, code="malformed_response", stage="user_info"
+            )
+        return data
