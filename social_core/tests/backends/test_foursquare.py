@@ -127,3 +127,9 @@ class FoursquareProfileShapeTest(OAuth2Test):
             {"response": {"user": {"contact": {}, "firstName": "Foo"}}}
         )
         self.assertEqual(details["email"], "")
+
+    def test_contact_with_a_non_string_email_keeps_an_empty_email(self):
+        details = self.backend.get_user_details(
+            {"response": {"user": {"contact": {"email": 5}, "firstName": "Foo"}}}
+        )
+        self.assertEqual(details["email"], "")
