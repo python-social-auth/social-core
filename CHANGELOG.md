@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   has not confirmed cannot satisfy an email or domain allowlist.
 - Report a Monzo profile without an account description as a response error
   instead of failing the pipeline with `IndexError` or `KeyError`.
+- Reject malformed Qiita and HubSpot identifier components before they are
+  formatted into a local user ID, so a boolean or structured value can no
+  longer produce a shared identifier.
 
 ## [7.4.0](https://github.com/python-social-auth/social-core/releases/tag/7.4.0) - 2026-12-10
 

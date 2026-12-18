@@ -2,6 +2,7 @@ import json
 from typing import TYPE_CHECKING, cast
 from unittest.mock import patch
 
+from social_core.exceptions import AuthResponseError
 from social_core.pipeline.social_auth import social_uid
 
 from .oauth import BaseAuthUrlTestMixin, OAuth2Test
@@ -50,3 +51,36 @@ class HubSpotOAuth2Test(OAuth2Test, BaseAuthUrlTestMixin):
             assert response is not None
             identities.append(social_uid(self.backend, {}, response)["uid"])
         self.assertEqual(identities, ["1001:111", "2002:111"])
+
+    def test_malformed_identifier_components_do_not_form_an_identity(self) -> None:
+        cases = (
+            (True, 111),
+            (1001, True),
+            (1001, ["111"]),
+            ({"id": 1001}, 111),
+            (1001, ""),
+        )
+        for hub_id, user_id in cases:
+            with (
+                self.subTest(hub_id=hub_id, user_id=user_id),
+                patch.object(
+                    self.backend,
+                    "get_json",
+                    return_value={"hub_id": hub_id, "user_id": user_id},
+                ),
+            ):
+                response = self.backend.user_data("token")
+                assert response is not None
+                self.assertNotIn("hubspot_identity", response)
+
+    def test_malformed_identifier_component_raises(self) -> None:
+        with patch.object(
+            self.backend,
+            "get_json",
+            return_value={"hub_id": True, "user_id": 111},
+        ):
+            response = self.backend.user_data("token")
+        assert response is not None
+
+        with self.assertRaises(AuthResponseError):
+            social_uid(self.backend, {}, response)
