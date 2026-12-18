@@ -692,8 +692,13 @@ class ExampleOpenIdConnectTest(OpenIdConnectTest):
     def test_mismatched_userinfo_sub_raises_error(self) -> None:
         self.userinfo_response["sub"] = "not-validated-subject"
 
-        with assert_auth_error(self, AuthResponseError, "invalid_claim"):
+        with assert_auth_error(self, AuthResponseError, "invalid_claim") as caught:
             self.do_login()
+
+        error = caught.exception
+        self.assertEqual(error.stage, "user_info")
+        self.assertEqual(error.claim, "sub")
+        self.assertEqual(error.context, {"reason": "userinfo_subject_mismatch"})
 
     def test_missing_access_token_response_raises_token_error(self) -> None:
         self.authtoken_raised(

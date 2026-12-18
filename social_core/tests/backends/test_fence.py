@@ -61,3 +61,36 @@ class FenceOpenIdConnectTest(OpenIdConnectTest, BaseAuthUrlTestMixin):
                     operation()
                 self.assertEqual(caught.exception.code, "missing_setting")
                 self.assertEqual(caught.exception.parameter, "OIDC_ENDPOINT")
+
+    def test_oidc_endpoint_setting(self) -> None:
+        self.strategy.set_settings(
+            {"SOCIAL_AUTH_FENCE_OIDC_ENDPOINT": "https://fence.example.org"}
+        )
+        self.assertEqual(
+            self.backend.authorization_url(),
+            "https://fence.example.org/user/oauth2/authorize",
+        )
+        self.assertEqual(
+            self.backend.access_token_url(),
+            "https://fence.example.org/user/oauth2/token",
+        )
+        self.assertEqual(
+            self.backend.oidc_config_url(),
+            "https://fence.example.org/.well-known/openid-configuration",
+        )
+
+    def test_missing_endpoint_setting(self) -> None:
+        for value in (None, ""):
+            self.strategy.set_settings({"SOCIAL_AUTH_FENCE_OIDC_ENDPOINT": value})
+            for operation in (
+                self.backend.authorization_url,
+                self.backend.access_token_url,
+                self.backend.oidc_config_url,
+            ):
+                with (
+                    self.subTest(value=value, operation=operation.__name__),
+                    self.assertRaises(AuthConfigurationError) as caught,
+                ):
+                    operation()
+                self.assertEqual(caught.exception.code, "missing_setting")
+                self.assertEqual(caught.exception.parameter, "OIDC_ENDPOINT")
