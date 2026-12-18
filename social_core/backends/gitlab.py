@@ -66,6 +66,17 @@ class GitLabOAuth2(BaseOAuth2[ResponseT_co]):
             "last_name": last_name,
         }
 
+    def get_email_verified(self, response: Any) -> bool | None:
+        """Return whether GitLab confirmed the account e-mail address.
+
+        GitLab reports ``confirmed_at`` on the user object. When the field is
+        missing, as on older GitLab versions, the provider does not say, so the
+        address is not treated as unverified.
+        """
+        if "confirmed_at" not in response:
+            return None
+        return response["confirmed_at"] is not None
+
     def user_data(self, access_token: str, *args, **kwargs) -> dict[str, Any] | None:
         """Loads user data from service"""
         data = self.get_json(

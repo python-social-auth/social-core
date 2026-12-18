@@ -317,7 +317,7 @@ class BaseOpenIdConnectTest(
         )
 
         second_body = self.prepare_access_token_body(
-            access_token="second-refreshed-access-token",  # ruff: ignore[hardcoded-password-func-arg]
+            access_token="second-refreshed-access-token",  # ruff: ignore[hardcoded-password-argument]
             nonce=original_context["nonce"],
             auth_time=auth_time,
         )
@@ -469,7 +469,7 @@ class BaseOpenIdConnectTest(
     def test_refresh_rejects_changed_nonce(self) -> None:
         self.assert_refresh_rejected(
             self.prepare_access_token_body(
-                access_token="refreshed-access-token",  # ruff: ignore[hardcoded-password-func-arg]
+                access_token="refreshed-access-token",  # ruff: ignore[hardcoded-password-argument]
                 nonce="different-nonce",
             ),
             "invalid_claim",
@@ -692,8 +692,13 @@ class ExampleOpenIdConnectTest(OpenIdConnectTest):
     def test_mismatched_userinfo_sub_raises_error(self) -> None:
         self.userinfo_response["sub"] = "not-validated-subject"
 
-        with assert_auth_error(self, AuthResponseError, "invalid_claim"):
+        with assert_auth_error(self, AuthResponseError, "invalid_claim") as caught:
             self.do_login()
+
+        error = caught.exception
+        self.assertEqual(error.stage, "user_info")
+        self.assertEqual(error.claim, "sub")
+        self.assertEqual(error.context, {"reason": "userinfo_subject_mismatch"})
 
     def test_missing_access_token_response_raises_token_error(self) -> None:
         self.authtoken_raised(
@@ -828,7 +833,7 @@ class ExampleOpenIdConnectCustomAtHashTest(OpenIdConnectTest):
         issuer=None,
         at_hash=None,
         subject=None,
-        access_token: str | None = "foobar",  # ruff: ignore[hardcoded-password-default]
+        access_token: str | None = "foobar",  # ruff: ignore[hardcoded-password-parameter-default]
         refresh_token: str | None = None,
         include_nonce: bool = True,
         auth_time: int | None = None,
