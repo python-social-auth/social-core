@@ -7,8 +7,20 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Identify OpenID Connect UserInfo subject mismatches with `claim="sub"` and
+  `context["reason"]="userinfo_subject_mismatch"` on authentication errors.
+
 ### Fixed
 
+- Honor the `OIDC_ENDPOINT` setting in the Fence backend, so
+  `SOCIAL_AUTH_FENCE_OIDC_ENDPOINT` moves its authorization, token and
+  discovery URLs. An empty endpoint now raises a missing-setting error.
+- Honor GitLab's `confirmed_at` in allowlist checks, so an address the provider
+  has not confirmed cannot satisfy an email or domain allowlist.
+- Report a Monzo profile without an account description as a response error
+  instead of failing the pipeline with `IndexError` or `KeyError`.
 - Reject malformed Qiita and HubSpot identifier components before they are
   formatted into a local user ID, so a boolean or structured value can no
   longer produce a shared identifier.
