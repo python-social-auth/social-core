@@ -1,6 +1,8 @@
 import json
 from urllib.parse import urlencode
 
+from social_core.exceptions import AuthResponseError
+
 from .oauth import OAuth1AuthUrlTestMixin, OAuth1Test
 
 
@@ -60,3 +62,44 @@ class TumblrOAuth1Test(OAuth1Test, OAuth1AuthUrlTestMixin):
 
     def test_partial_pipeline(self) -> None:
         self.do_partial_pipeline()
+
+class TumblrResponseShapeTest(TumblrOAuth1Test):
+    """An error payload without a user object fails cleanly."""
+
+    def test_error_payload_raises_response_error(self):
+        # Tumblr answers an error with an empty list in response.
+        with self.assertRaises(AuthResponseError) as ctx:
+            self.backend.get_user_details(
+                {"meta": {"status": 401, "msg": "Not Authorized"}, "response": []}
+            )
+        self.assertEqual(ctx.exception.claim, "response")
+        self.assertEqual(ctx.exception.code, "missing_claim")
+
+    def test_response_without_a_user_raises_response_error(self):
+        with self.assertRaises(AuthResponseError) as ctx:
+            self.backend.get_user_details({"meta": {"status": 200}, "response": {}})
+        self.assertEqual(ctx.exception.claim, "user")
+
+    def test_user_without_a_primary_blog_keeps_its_name(self):
+        details = self.backend.get_user_details(
+            {"response": {"user": {"name": "someone", "blogs": []}}}
+        )
+        self.assertEqual(details["username"], "someone")
+        self.assertNotIn("fullname", details)
+
+    def test_primary_blog_supplies_the_fullname(self):
+        details = self.backend.get_user_details(
+            {
+                "response": {
+                    "user": {
+                        "name": "someone",
+                        "blogs": [
+                            {"name": "other", "title": "Other", "primary": False},
+                            {"name": "someone", "title": "My Blog", "primary": True},
+                        ],
+                    }
+                }
+            }
+        )
+        self.assertEqual(details["username"], "someone")
+        self.assertEqual(details["fullname"], "My Blog")
