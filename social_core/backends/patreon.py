@@ -7,6 +7,8 @@ from typing import Any
 
 from social_core.backends.base import ResponseT_co
 
+from social_core.exceptions import AuthResponseError
+
 from .oauth import BaseOAuth2
 
 
@@ -25,7 +27,11 @@ class PatreonOAuth2(BaseOAuth2[ResponseT_co]):
     ]
 
     def get_user_details(self, response):
-        details = response["attributes"]
+        details = response.get("attributes") if isinstance(response, dict) else None
+        if not isinstance(details, dict):
+            raise AuthResponseError(
+                self, claim="attributes", code="missing_claim", stage="pipeline"
+            )
         return {
             "username": details.get("full_name"),
             "email": details.get("email"),
@@ -35,7 +41,13 @@ class PatreonOAuth2(BaseOAuth2[ResponseT_co]):
         }
 
     def user_data(self, access_token: str, *args, **kwargs) -> dict[str, Any] | None:
-        return self.get_api(access_token, "identity")["data"]
+        payload = self.get_api(access_token, "identity")
+        data = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(data, dict):
+            raise AuthResponseError(
+                self, claim="data", code="missing_claim", stage="user_info"
+            )
+        return data
 
     def get_api(self, access_token, suffix):
         return self.get_json(
