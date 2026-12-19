@@ -63,6 +63,7 @@ class TumblrOAuth1Test(OAuth1Test, OAuth1AuthUrlTestMixin):
     def test_partial_pipeline(self) -> None:
         self.do_partial_pipeline()
 
+
 class TumblrResponseShapeTest(TumblrOAuth1Test):
     """An error payload without a user object fails cleanly."""
 
