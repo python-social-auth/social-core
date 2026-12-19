@@ -8,6 +8,7 @@ from typing import Any
 from urllib.parse import unquote
 
 from social_core.backends.base import ResponseT_co
+from social_core.exceptions import AuthResponseError
 
 from .oauth import BaseOAuth2
 
@@ -24,12 +25,16 @@ class MailruOAuth2(BaseOAuth2[ResponseT_co]):
 
     def get_user_details(self, response):
         """Return user details from Mail.ru request"""
+        if not isinstance(response, dict):
+            raise AuthResponseError(
+                self, claim="user", code="missing_claim", stage="pipeline"
+            )
         fullname = None
-        first_name = unquote(response["first_name"])
-        last_name = unquote(response["last_name"])
+        first_name = unquote(response.get("first_name", ""))
+        last_name = unquote(response.get("last_name", ""))
         return {
-            "username": unquote(response["nick"]),
-            "email": unquote(response["email"]),
+            "username": unquote(response.get("nick", "")),
+            "email": unquote(response.get("email", "")),
             "fullname": fullname,
             "first_name": first_name,
             "last_name": last_name,
@@ -47,7 +52,17 @@ class MailruOAuth2(BaseOAuth2[ResponseT_co]):
         param_list = sorted(f"{item}={value}" for item, value in data.items())
         # Usage of md5 is mandated by the API: https://api.mail.ru/docs/guides/restapi/#client
         data["sig"] = md5(("".join(param_list) + secret).encode("utf-8")).hexdigest()  # ruff: ignore[hashlib-insecure-hash-function]
-        return self.get_json("https://www.appsmail.ru/platform/api", params=data)[0]
+        payload = self.get_json("https://www.appsmail.ru/platform/api", params=data)
+        if not isinstance(payload, list) or not payload:
+            raise AuthResponseError(
+                self, claim="data", code="missing_claim", stage="user_info"
+            )
+        user = payload[0]
+        if not isinstance(user, dict):
+            raise AuthResponseError(
+                self, claim="user", code="missing_claim", stage="user_info"
+            )
+        return user
 
 
 class MRGOAuth2(BaseOAuth2[ResponseT_co]):
