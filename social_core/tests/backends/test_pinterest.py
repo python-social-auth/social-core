@@ -58,6 +58,7 @@ class PinterestOAuth2BrokenServerResponseTest(OAuth2Test, BaseAuthUrlTestMixin):
     def test_partial_pipeline(self) -> None:
         self.do_partial_pipeline()
 
+
 class PinterestResponseShapeTest(PinterestOAuth2Test):
     """A wrapped profile without the usual fields still loads."""
 
