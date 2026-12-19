@@ -7,6 +7,7 @@ from typing import Any
 
 from social_core.backends.base import ResponseT_co
 from social_core.backends.oauth import BaseOAuth1
+from social_core.exceptions import AuthResponseError
 
 
 class DiscogsOAuth1(BaseOAuth1[ResponseT_co]):
@@ -24,11 +25,15 @@ class DiscogsOAuth1(BaseOAuth1[ResponseT_co]):
     ACCESS_TOKEN_URL = "https://api.discogs.com/oauth/access_token"
 
     def get_user_details(self, response) -> dict[str, Any]:
+        if not isinstance(response, dict):
+            raise AuthResponseError(
+                self, claim="user", code="missing_claim", stage="pipeline"
+            )
         return {
             "username": response["username"],
             "id": response["id"],
-            "profile": response["profile"],
-            "name": response["name"],
+            "profile": response.get("profile") or "",
+            "name": response.get("name") or "",
         }
 
     def user_data(self, access_token: dict, *args, **kwargs) -> dict[str, Any] | None:
