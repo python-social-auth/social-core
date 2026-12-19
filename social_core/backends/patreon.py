@@ -6,7 +6,6 @@ https://www.patreon.com/platform/documentation/oauth
 from typing import Any
 
 from social_core.backends.base import ResponseT_co
-
 from social_core.exceptions import AuthResponseError
 
 from .oauth import BaseOAuth2

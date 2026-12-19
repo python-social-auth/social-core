@@ -68,6 +68,7 @@ class PatreonOAuth2Test(OAuth2Test, BaseAuthUrlTestMixin):
     def test_partial_pipeline(self) -> None:
         self.do_partial_pipeline()
 
+
 class PatreonResponseShapeTest(PatreonOAuth2Test):
     """A response without the expected wrapper fails cleanly."""
 
