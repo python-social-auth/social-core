@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Fixed
 
+- Authenticate OAuth2 and OpenID Connect token refreshes in the same way as the
+  code exchange. Backends that use HTTP Basic to log in now also use it to
+  refresh, instead of sending the client credentials in the request body. Set
+  `TOKEN_ENDPOINT_AUTH_METHOD` to `client_secret_post` for OpenID Connect
+  clients registered for that method.
 - Honor the `OIDC_ENDPOINT` setting in the Fence backend, so
   `SOCIAL_AUTH_FENCE_OIDC_ENDPOINT` moves its authorization, token and
   discovery URLs. An empty endpoint now raises a missing-setting error.
