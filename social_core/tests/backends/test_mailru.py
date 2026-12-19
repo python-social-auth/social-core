@@ -56,6 +56,7 @@ class MailruOAuth2Test(OAuth2Test, BaseAuthUrlTestMixin):
     def test_partial_pipeline(self) -> None:
         self.do_partial_pipeline()
 
+
 class MailruResponseShapeTest(MailruOAuth2Test):
     """An error answer or a profile without names still loads."""
 
