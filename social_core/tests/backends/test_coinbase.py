@@ -4,7 +4,7 @@ import requests
 import responses
 
 from social_core.backends.coinbase import API_VERSION
-from social_core.exceptions import AuthProviderError
+from social_core.exceptions import AuthProviderError, AuthResponseError
 from social_core.utils import get_querystring, parse_qs
 
 from .oauth import BaseAuthUrlTestMixin, OAuth2Test
@@ -159,3 +159,30 @@ class CoinbaseOAuth2Test(OAuth2Test, BaseAuthUrlTestMixin):
             self.backend.revoke_token("foobar", "uid")
         self.assertEqual(caught.exception.code, "unavailable")
         self.assertEqual(caught.exception.stage, "disconnect")
+
+
+class CoinbaseProfileShapeTest(CoinbaseOAuth2Test):
+    """A user-info response without the expected wrapper fails cleanly."""
+
+    def test_missing_data_raises_response_error(self):
+        with self.assertRaises(AuthResponseError) as ctx:
+            self.backend.get_user_details({})
+        self.assertEqual(ctx.exception.claim, "data")
+        self.assertEqual(ctx.exception.code, "missing_claim")
+
+    def test_data_that_is_not_a_mapping_raises_response_error(self):
+        with self.assertRaises(AuthResponseError) as ctx:
+            self.backend.get_user_details({"data": "not-a-dict"})
+        self.assertEqual(ctx.exception.claim, "data")
+
+    def test_user_without_a_name_keeps_an_empty_fullname(self):
+        details = self.backend.get_user_details(
+            {"data": {"id": "1", "username": "someone"}}
+        )
+        self.assertEqual(details["fullname"], "")
+        self.assertEqual(details["username"], "someone")
+
+    def test_user_without_an_email_keeps_an_empty_email(self):
+        details = self.backend.get_user_details({"data": {"id": "1", "name": "A B"}})
+        self.assertEqual(details["email"], "")
+        self.assertEqual(details["fullname"], "A B")
