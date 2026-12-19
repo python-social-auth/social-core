@@ -95,6 +95,7 @@ class DiscsogsOAuth1Test(OAuth1Test, OAuth1AuthUrlTestMixin):
         self._mock()
         self.do_partial_pipeline()
 
+
 class DiscogsProfileShapeTest(DiscsogsOAuth1Test):
     """A Discogs user resource without its optional fields still loads."""
 
