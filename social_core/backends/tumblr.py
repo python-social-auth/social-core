@@ -7,6 +7,7 @@ from operator import itemgetter
 from typing import Any
 
 from social_core.backends.base import ResponseT_co
+from social_core.exceptions import AuthResponseError
 from social_core.utils import first
 
 from .oauth import BaseOAuth1
@@ -35,7 +36,16 @@ class TumblrOAuth(BaseOAuth1[ResponseT_co]):
 
     def get_user_details(self, response):
         # https://www.tumblr.com/docs/en/api/v2#user-methods
-        user_info = response["response"]["user"]
+        data_block = response.get("response") if isinstance(response, dict) else None
+        if not isinstance(data_block, dict):
+            raise AuthResponseError(
+                self, claim="response", code="missing_claim", stage="pipeline"
+            )
+        user_info = data_block.get("user")
+        if not isinstance(user_info, dict):
+            raise AuthResponseError(
+                self, claim="user", code="missing_claim", stage="pipeline"
+            )
         data = {"username": user_info["name"]}
         blog = first(itemgetter("primary"), user_info["blogs"])
         if blog:
