@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import unittest
+from base64 import b64encode
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
 import responses
-from requests.auth import _basic_auth_str
 
 from social_core.backends.bitbucket import BitbucketOAuth2
 from social_core.backends.lyft import LyftOAuth2
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     from requests import PreparedRequest
 
 TOKEN_URL = "https://example.com/token"
-BASIC_AUTH = _basic_auth_str("a-key", "a-secret")
+BASIC_AUTH = f"Basic {b64encode(b'a-key:a-secret').decode()}"
 
 
 class BasicAuthOAuth2(BaseOAuth2[Any]):
@@ -75,6 +75,22 @@ class RefreshClientAuthTest(unittest.TestCase):
 
     def test_oauth2_honors_use_basic_auth(self) -> None:
         self.assert_basic_auth(self.refresh(BasicAuthOAuth2(self.strategy)))
+
+    def test_client_auth_is_resolved_once_per_refresh(self) -> None:
+        for backend_class, kwargs in (
+            (BaseOAuth2, {}),
+            (BasicAuthOAuth2, {}),
+            (RedditOAuth2, {"redirect_uri": "https://example.com/complete/"}),
+        ):
+            backend = backend_class(self.strategy)
+            with (
+                self.subTest(backend=backend_class.__name__),
+                patch.object(
+                    backend, "refresh_token_auth", wraps=backend.refresh_token_auth
+                ) as refresh_token_auth,
+            ):
+                self.refresh(backend, **kwargs)
+                refresh_token_auth.assert_called_once_with()
 
     def test_providers_using_basic_auth_for_the_code_exchange(self) -> None:
         for backend_class, kwargs in (

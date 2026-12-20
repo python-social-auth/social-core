@@ -51,7 +51,7 @@ class RedditOAuth2(BaseOAuth2[ResponseT_co]):
         return {"Authorization": self.get_key_and_secret_basic_auth()}
 
     def refresh_token_params(self, token: str, *args, **kwargs) -> dict[str, str]:
-        params = super().refresh_token_params(token)
+        params = super().refresh_token_params(token, *args, **kwargs)
         params["redirect_uri"] = self.redirect_uri or cast(
             "str", kwargs.get("redirect_uri")
         )

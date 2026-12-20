@@ -755,7 +755,9 @@ class BaseOAuth2(OAuthAuth[ResponseT_co]):
 
     def refresh_token_params(self, token: str, *args, **kwargs) -> dict[str, str]:
         params = {"refresh_token": token, "grant_type": "refresh_token"}
-        if self.refresh_token_auth() is None:
+        # refresh_token() passes the auth it resolved, so both always agree
+        auth = kwargs["auth"] if "auth" in kwargs else self.refresh_token_auth()
+        if auth is None:
             client_id, client_secret = self.get_key_and_secret()
             params.update({"client_id": client_id, "client_secret": client_secret})
         return params
@@ -775,7 +777,8 @@ class BaseOAuth2(OAuthAuth[ResponseT_co]):
         return data
 
     def refresh_token(self, token: str, *args, **kwargs) -> dict:
-        params = self.refresh_token_params(token, *args, **kwargs)
+        auth = self.refresh_token_auth()
+        params = self.refresh_token_params(token, *args, **{**kwargs, "auth": auth})
         url = self.refresh_token_url()
         method = self.REFRESH_TOKEN_METHOD
         is_get = method == "GET"
@@ -783,7 +786,7 @@ class BaseOAuth2(OAuthAuth[ResponseT_co]):
             url,
             headers=self.auth_headers(),
             method=method,
-            auth=self.refresh_token_auth(),
+            auth=auth,
             data=params if not is_get else None,
             params=params if is_get else None,
             stage="refresh",
