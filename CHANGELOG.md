@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   lookup, so an association stored under one cannot be selected for migration.
 - Report a Monzo profile without an account description as a response error
   instead of failing the pipeline with `IndexError` or `KeyError`.
+- Report a Monzo profile without an account description as a response error
+  instead of failing the pipeline with `IndexError` or `KeyError`.
 
 ## [7.4.0](https://github.com/python-social-auth/social-core/releases/tag/7.4.0) - 2026-12-10
 
