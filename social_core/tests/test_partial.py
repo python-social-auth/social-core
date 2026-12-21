@@ -489,7 +489,7 @@ class ClassBasedPartialStepTestCase(unittest.TestCase):
         class MissingContextStep(BasePipelineStep):
             @partial
             def run_authenticate(self) -> dict[str, Any]:  # pyright: ignore[reportIncompatibleMethodOverride]
-                return {}
+                return {}  # pragma: no cover
 
         step = MissingContextStep()
         with self.assertRaises(TypeError):
@@ -505,7 +505,7 @@ class ClassBasedPartialStepTestCase(unittest.TestCase):
         class StrictStep(BasePipelineStep):
             @partial
             def run_authenticate(self) -> dict[str, Any]:  # pyright: ignore[reportIncompatibleMethodOverride]
-                return {}
+                return {}  # pragma: no cover
 
         step = StrictStep(strategy=self.strategy, backend=self.backend)
         run_authenticate: Any = step.run_authenticate

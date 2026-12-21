@@ -193,8 +193,8 @@ class ClassBasedPipelineStepTest(unittest.TestCase):
                 calls.append("call")
 
             def run_authenticate(self) -> dict[str, Any]:
-                calls.append("run_authenticate")
-                return {}
+                calls.append("run_authenticate")  # pragma: no cover
+                return {}  # pragma: no cover
 
         with patch(
             "social_core.backends.base.module_member", return_value=CallableWithHelper
@@ -218,14 +218,14 @@ class ClassBasedPipelineStepTest(unittest.TestCase):
                 pass
 
             def run_authenticate(self) -> None:
-                return None
+                return None  # pragma: no cover
 
             def run_disconnect(self) -> None:
-                return None
+                return None  # pragma: no cover
 
         class IncompleteStructuralStep:
             def run_authenticate(self) -> None:
-                return None
+                return None  # pragma: no cover
 
         user = User("carol")
         step_instance = SampleStep(
