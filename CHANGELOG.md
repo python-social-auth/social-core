@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   discovery URLs. An empty endpoint now raises a missing-setting error.
 - Honor GitLab's `confirmed_at` in allowlist checks, so an address the provider
   has not confirmed cannot satisfy an email or domain allowlist.
+- Exclude Azure AD B2C's shared placeholder subjects from the legacy identifier
+  lookup, so an association stored under one cannot be selected for migration.
+- Report a Monzo profile without an account description as a response error
+  instead of failing the pipeline with `IndexError` or `KeyError`.
 - Report a Monzo profile without an account description as a response error
   instead of failing the pipeline with `IndexError` or `KeyError`.
 
