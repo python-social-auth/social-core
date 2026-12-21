@@ -195,6 +195,15 @@ class AppleIdAuth(BaseOAuth2[ResponseT_co]):
 
         return user_details
 
+    def get_email_verified(self, response) -> bool | None:
+        """Apple reports the address state as a string claim in the id_token."""
+        value = response.get("email_verified") if isinstance(response, dict) else None
+        if isinstance(value, str):
+            return value.strip().lower() == "true"
+        if isinstance(value, bool):
+            return value
+        return None
+
     def do_auth(self, access_token, *args, **kwargs):
         response = kwargs.pop("response", None) or {}
         jwt_string = response.get(self.TOKEN_KEY) or access_token
