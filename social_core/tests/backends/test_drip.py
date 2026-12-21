@@ -346,3 +346,42 @@ class DripOAuthTest(OAuth2Test, BaseAuthUrlTestMixin):
         self.backend = DripOAuth(self.strategy, redirect_uri=self.complete_url)
         do_disconnect(self.backend, user)
         self.assertEqual(user.social, [])
+
+
+class DripProfileShapeTest(DripOAuthTest):
+    """A user-info response without a usable user fails cleanly."""
+
+    def test_missing_users_raises_response_error(self):
+        with self.assertRaises(AuthResponseError) as ctx:
+            self.backend.get_user_details({})
+        self.assertEqual(ctx.exception.claim, "users")
+        self.assertEqual(ctx.exception.code, "missing_claim")
+
+    def test_empty_users_raises_response_error(self):
+        with self.assertRaises(AuthResponseError) as ctx:
+            self.backend.get_user_details({"users": []})
+        self.assertEqual(ctx.exception.claim, "users")
+
+    def test_user_that_is_not_a_mapping_raises_response_error(self):
+        with self.assertRaises(AuthResponseError) as ctx:
+            self.backend.get_user_details({"users": ["not-a-dict"]})
+        self.assertEqual(ctx.exception.claim, "users")
+
+    def test_user_without_an_email_raises_response_error(self):
+        with self.assertRaises(AuthResponseError) as ctx:
+            self.backend.get_user_details({"users": [{"name": "Someone"}]})
+        self.assertEqual(ctx.exception.claim, "email")
+        self.assertEqual(ctx.exception.code, "missing_claim")
+
+    def test_empty_email_raises_response_error(self):
+        with self.assertRaises(AuthResponseError) as ctx:
+            self.backend.get_user_details({"users": [{"email": "", "name": "x"}]})
+        self.assertEqual(ctx.exception.claim, "email")
+
+    def test_normal_profile_keeps_its_details(self):
+        details = self.backend.get_user_details(
+            {"users": [{"email": "a@example.com", "name": None}]}
+        )
+        self.assertEqual(details["email"], "a@example.com")
+        self.assertEqual(details["username"], "a@example.com")
+        self.assertIsNone(details["fullname"])
