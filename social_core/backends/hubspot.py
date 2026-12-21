@@ -10,6 +10,15 @@ from social_core.backends.base import ResponseT_co
 from .oauth import BaseOAuth2
 
 
+def is_identifier_component(value: Any) -> bool:
+    """Return whether a provider value can be used as an identifier part."""
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, int):
+        return True
+    return isinstance(value, str) and value != ""
+
+
 class HubSpotOAuth2(BaseOAuth2[ResponseT_co]):
     """HubSpot OAuth2 authentication backend"""
 
@@ -46,11 +55,6 @@ class HubSpotOAuth2(BaseOAuth2[ResponseT_co]):
         if response is not None:
             hub_id = response.get("hub_id")
             user_id = response.get("user_id")
-            if (
-                hub_id is not None
-                and hub_id != ""
-                and user_id is not None
-                and user_id != ""
-            ):
+            if is_identifier_component(hub_id) and is_identifier_component(user_id):
                 response["hubspot_identity"] = f"{hub_id}:{user_id}"
         return response

@@ -1,7 +1,7 @@
 import json
 from typing import TYPE_CHECKING, cast
 
-from social_core.exceptions import AuthException
+from social_core.exceptions import AuthException, AuthResponseError
 
 from .oauth import BaseAuthUrlTestMixin, OAuth2Test
 
@@ -55,6 +55,14 @@ class QiitaOAuth2Test(OAuth2Test, BaseAuthUrlTestMixin):
         social = user.social[0]
         self.assertEqual(social.uid, "12345")
         self.assertEqual(social.extra_data["permanent_id"], 12345)
+
+    def test_user_id_rejects_malformed_identifier(self) -> None:
+        for value in (True, False, ["foobar"], {"id": "foobar"}):
+            with self.subTest(value=value), self.assertRaises(AuthResponseError):
+                self.backend.get_user_id({}, {"permanent_id": value})
+
+    def test_user_id_keeps_integer_identifier(self) -> None:
+        self.assertEqual(self.backend.get_user_id({}, {"permanent_id": 12345}), "12345")
 
 
 class QiitaOAuth2TestIdentifiedByPermanentId(QiitaOAuth2Test):
