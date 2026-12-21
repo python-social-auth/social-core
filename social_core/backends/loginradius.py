@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Literal
 
 from social_core.backends.base import ResponseT_co
+from social_core.exceptions import AuthResponseError
 
 from .oauth import BaseOAuth2
 
@@ -104,5 +105,10 @@ class LoginRadiusAuth(BaseOAuth2[ResponseT_co]):
         """Return a unique ID for the current user, by default from server
         response. Since LoginRadius handles multiple providers, we need to
         distinguish them to prevent conflicts."""
+        provider = response.get("Provider")
+        if not isinstance(provider, str) or not provider:
+            raise AuthResponseError(
+                self, claim="Provider", code="missing_claim", stage="user_info"
+            )
         user_id = self.get_user_id_from_sources(response, details)
-        return f"{response.get('Provider')}-{user_id}"
+        return f"{provider}-{user_id}"

@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import responses
 
-from social_core.exceptions import AuthInputError, AuthSessionError
+from social_core.exceptions import AuthInputError, AuthResponseError, AuthSessionError
 from social_core.utils import get_querystring
 
 from .base import BaseBackendTest
@@ -105,3 +105,21 @@ class LoginRadiusAuthTest(BaseBackendTest):
 
     def test_login(self) -> None:
         self.do_login()
+
+    def test_user_id_requires_provider(self) -> None:
+        with self.assertRaises(AuthResponseError):
+            self.backend.get_user_id({}, {"ID": "user-id"})
+
+    def test_user_id_rejects_invalid_provider(self) -> None:
+        for provider in ("", 123, True, ["loginradius"], {"name": "loginradius"}):
+            with (
+                self.subTest(provider=provider),
+                self.assertRaises(AuthResponseError),
+            ):
+                self.backend.get_user_id({}, {"ID": "user-id", "Provider": provider})
+
+    def test_user_id_keeps_provider_prefix(self) -> None:
+        self.assertEqual(
+            self.backend.get_user_id({}, {"ID": "user-id", "Provider": "loginradius"}),
+            "loginradius-user-id",
+        )
