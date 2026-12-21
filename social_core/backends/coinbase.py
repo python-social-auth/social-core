@@ -6,6 +6,7 @@ Coinbase OAuth2 backend, docs at:
 from typing import Any, cast
 
 from social_core.backends.base import ResponseT_co
+from social_core.exceptions import AuthResponseError
 
 from .oauth import BaseOAuth2
 
@@ -28,9 +29,13 @@ class CoinbaseOAuth2(BaseOAuth2[ResponseT_co]):
 
     def get_user_details(self, response):
         """Return user details from Coinbase account"""
-        user_data = response["data"]
+        user_data = response.get("data")
+        if not isinstance(user_data, dict):
+            raise AuthResponseError(
+                self, claim="data", code="missing_claim", stage="pipeline"
+            )
         email = user_data.get("email", "")
-        name = user_data["name"]
+        name = user_data.get("name") or ""
         username = user_data.get("username")
         fullname = name
         first_name = None
