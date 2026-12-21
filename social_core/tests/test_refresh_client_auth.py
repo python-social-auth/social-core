@@ -98,12 +98,14 @@ class RefreshClientAuthTest(unittest.TestCase):
             (LyftOAuth2, {}),
             (RedditOAuth2, {"redirect_uri": "https://example.com/complete/"}),
             (TwitterOAuth2, {}),
-            (UberOAuth2, {}),
             (YahooOAuth2, {}),
         ):
             with self.subTest(backend=backend_class.name):
                 backend = backend_class(self.strategy)
                 self.assert_basic_auth(self.refresh(backend, **kwargs))
+
+    def test_uber_sends_credentials_in_body(self) -> None:
+        self.assert_body_auth(self.refresh(UberOAuth2(self.strategy)))
 
     def test_oidc_follows_advertised_methods(self) -> None:
         backend = OpenIdConnectAuth(self.strategy)

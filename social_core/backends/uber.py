@@ -21,6 +21,10 @@ class UberOAuth2(BaseOAuth2[ResponseT_co]):
     def auth_complete_credentials(self):
         return self.get_key_and_secret()
 
+    def refresh_token_auth(self) -> None:
+        """Uber documents the client credentials in the body for refreshes."""
+        return
+
     def get_user_details(self, response):
         """Return user details from Uber account"""
         email = response.get("email", "")
