@@ -13,6 +13,7 @@ from unittest.mock import Mock, patch
 from urllib.parse import urlencode
 from urllib.request import Request
 
+import pytest
 from openid import fetchers
 from openid.consumer.consumer import CancelResponse, FailureResponse, SuccessResponse
 from openid.consumer.discover import DiscoveryFailure, OpenIDServiceEndpoint
@@ -51,6 +52,7 @@ from social_core.exceptions import (
 )
 from social_core.pipeline.social_auth import social_names
 from social_core.store import OpenIdSessionWrapper
+from social_core.tests.backends.test_base import get_backend
 from social_core.tests.exception_helpers import assert_auth_error
 from social_core.tests.models import TestUserSocialAuth, User
 from social_core.utils import PARTIAL_TOKEN_SESSION_NAME, partial_pipeline_result
@@ -1422,7 +1424,9 @@ class OpenIdPartialTest(BaseBackendTest[OpenIdAuth]):
         )
         endpoint = "https://login.ubuntu.com/+openid"
         backend = self.bound_backend(expected_endpoint=endpoint)
-        response = self.verified_response(server_url=endpoint)
+        response = self.verified_response(
+            server_url=endpoint, claimed_id="https://login.ubuntu.com/+id/foobar"
+        )
         with patch.object(backend, "consumer") as consumer:
             consumer.return_value.complete.return_value = response
             user = backend.complete()
@@ -1848,4 +1852,65 @@ class UbuntuForeignProviderTest(OpenIdTest):
         self.assertEqual(
             session[OpenIdSessionWrapper.endpoint_key]["data"]["server_url"],
             "https://attacker.example/openid",
+        )
+
+
+class TestFixedProviderIdentityNamespace:
+    """A fixed provider keeps the stored UID inside its own namespace."""
+
+    def test_ubuntu_accepts_its_own_identity(self) -> None:
+        backend = UbuntuOpenId(get_backend({}).strategy)
+        identity = "https://login.ubuntu.com/+id/foobar"
+
+        assert (
+            backend.get_user_id({}, SimpleNamespace(identity_url=identity)) == identity
+        )
+
+    @pytest.mark.parametrize(
+        "identity_url",
+        [
+            "https://example.com/",
+            "https://login.ubuntu.com.evil.example/+id/foobar",
+            "https://attacker.example/https://login.ubuntu.com/+id/foobar",
+        ],
+    )
+    def test_ubuntu_refuses_delegated_identity(self, identity_url: str) -> None:
+        backend = UbuntuOpenId(get_backend({}).strategy)
+
+        with pytest.raises(AuthResponseError) as caught:
+            backend.get_user_id({}, SimpleNamespace(identity_url=identity_url))
+        assert caught.value.code == "invalid_claim"
+
+    @pytest.mark.parametrize(
+        "identity_url",
+        [
+            "http://login.ubuntu.com/+id/foobar",
+            "https://login.ubuntu.com/+id/foobar#fragment",
+            "https://login.ubuntu.com/+id/foobar#",
+        ],
+    )
+    def test_ubuntu_refuses_unsafe_identity_url(self, identity_url: str) -> None:
+        backend = UbuntuOpenId(get_backend({}).strategy)
+
+        with pytest.raises(AuthResponseError) as caught:
+            backend.get_user_id({}, SimpleNamespace(identity_url=identity_url))
+        assert caught.value.code == "invalid_claim"
+
+    def test_ubuntu_checks_the_identity_selected_as_id_key(self) -> None:
+        backend = UbuntuOpenId(get_backend({}).strategy)
+
+        with pytest.raises(AuthResponseError) as caught:
+            backend.get_user_id_for_key(
+                {},
+                SimpleNamespace(identity_url="https://example.com/"),
+                backend.PROTOCOL_ID_KEY,
+            )
+        assert caught.value.code == "invalid_claim"
+
+    def test_generic_openid_still_accepts_a_delegated_identity(self) -> None:
+        backend = OpenIdAuth(get_backend({}).strategy)
+        identity = "https://example.com/"
+
+        assert (
+            backend.get_user_id({}, SimpleNamespace(identity_url=identity)) == identity
         )
