@@ -22,6 +22,13 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - Report a Monzo profile without an account description as a response error
   instead of failing the pipeline with `IndexError` or `KeyError`.
 
+### Security
+
+- Require email validation when a signed-in user links a provider that adds a new
+  email address. The confirmation step keyed on a newly created local user, so an
+  authenticated user could attach an address that was never confirmed. An address
+  the account already owns is not confirmed twice.
+
 ## [7.4.0](https://github.com/python-social-auth/social-core/releases/tag/7.4.0) - 2026-12-10
 
 ### Security
