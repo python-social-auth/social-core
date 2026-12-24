@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Added
 
+- Support class-based pipeline steps via `BasePipelineStep` and
+  `PipelineStepProtocol` in `social_core.pipeline.base`, with
+  `run_authenticate()` and `run_disconnect()` entrypoints and `@partial` /
+  `@partial_step` method decorator support.
 - Identify OpenID Connect UserInfo subject mismatches with `claim="sub"` and
   `context["reason"]="userinfo_subject_mismatch"` on authentication errors.
 
