@@ -2095,7 +2095,7 @@ requires-dist = [
     { name = "social-auth-core", extras = ["saml"], marker = "extra == 'all'" },
     { name = "social-auth-core", extras = ["shopify"], marker = "extra == 'all'" },
     { name = "ty", marker = "extra == 'dev'", specifier = "==1.5.0" },
-    { name = "types-defusedxml", marker = "extra == 'dev'", specifier = "==0.7.0.20260504" },
+    { name = "types-defusedxml", marker = "extra == 'dev'", specifier = "==0.7.0.20261226" },
     { name = "types-lxml", marker = "extra == 'dev'", specifier = "==2026.2.16" },
     { name = "types-oauthlib", marker = "extra == 'dev'", specifier = "==4.0.1.20261217" },
     { name = "types-requests", marker = "extra == 'dev'", specifier = "==2.33.0.20261030" },
@@ -2117,7 +2117,7 @@ dev = [
     { name = "pytest-xdist", specifier = "==3.9.0" },
     { name = "responses", specifier = "==0.26.3" },
     { name = "ty", specifier = "==1.5.0" },
-    { name = "types-defusedxml", specifier = "==0.7.0.20260504" },
+    { name = "types-defusedxml", specifier = "==0.7.0.20261226" },
     { name = "types-lxml", specifier = "==2026.2.16" },
     { name = "types-oauthlib", specifier = "==4.0.1.20261217" },
     { name = "types-requests", specifier = "==2.33.0.20261030" },
@@ -2135,7 +2135,7 @@ types = [
     { name = "mypy", specifier = "==2.4.1" },
     { name = "pyright", specifier = "==1.1.414" },
     { name = "ty", specifier = "==1.5.0" },
-    { name = "types-defusedxml", specifier = "==0.7.0.20260504" },
+    { name = "types-defusedxml", specifier = "==0.7.0.20261226" },
     { name = "types-lxml", specifier = "==2026.2.16" },
     { name = "types-oauthlib", specifier = "==4.0.1.20261217" },
     { name = "types-requests", specifier = "==2.33.0.20261030" },
@@ -2235,11 +2235,11 @@ wheels = [
 
 [[package]]
 name = "types-defusedxml"
-version = "0.7.0.20260504"
+version = "0.7.0.20261226"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/da/d2/4553c8fa9cdebfe1e84b950cf790a4d2376a97fa016e43f7c65323fa6c7d/types_defusedxml-0.7.0.20260504.tar.gz", hash = "sha256:2ab2828a3f97111ba1c16cee273ad4124a831fc9198c41bf8368ff6ea48ad300", size = 10729, upload-time = "2026-05-04T05:22:50.192Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f7/70/dea86568d791e79932e42799539a154dfc8863b186c9d76146c5943696a8/types_defusedxml-0.7.0.20261226.tar.gz", hash = "sha256:c383af62864f9d1e54855cf7ed6257df639d756e00e3732202ea492e505cec5a", size = 11006, upload-time = "2026-12-26T07:56:23.468Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/bf/2d/8a4b5ba1d732b8bc691f0efbb1c6f77cb5f6f473b2afe181d83d910773c5/types_defusedxml-0.7.0.20260504-py3-none-any.whl", hash = "sha256:a959e3a0a43b93e464bd625d91ec9193a2703ddc10443bdd627792485fae0b10", size = 13467, upload-time = "2026-05-04T05:22:49.319Z" },
+    { url = "https://files.pythonhosted.org/packages/b2/63/a3c3533f664aa1440a6a68fa844b8026948f4719ee395476dd040db2cf39/types_defusedxml-0.7.0.20261226-py3-none-any.whl", hash = "sha256:c08b7a1da8ba7ad404b78dfbd70a13cf110d8a28341f03423573d61d238bff43", size = 13583, upload-time = "2026-12-26T07:56:22.743Z" },
 ]
 
 [[package]]
