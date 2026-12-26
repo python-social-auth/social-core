@@ -31,7 +31,7 @@ types = [
   "ty==1.5.0",
   "types-defusedxml==0.7.0.20260504",
   "types-lxml==2026.2.16",
-  "types-oauthlib==4.0.1.20261217",
+  "types-oauthlib==4.0.1.20261226",
   "types-requests-oauthlib==2.0.0.20261006",
   "types-requests==2.33.0.20261030"
 ]
@@ -98,7 +98,7 @@ dev = [
   "ty==1.5.0",
   "types-defusedxml==0.7.0.20260504",
   "types-lxml==2026.2.16",
-  "types-oauthlib==4.0.1.20261217",
+  "types-oauthlib==4.0.1.20261226",
   "types-requests-oauthlib==2.0.0.20261006",
   "types-requests==2.33.0.20261030"
 ]
