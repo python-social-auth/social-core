@@ -323,8 +323,10 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
             raise
         return not methods or "client_secret_basic" in methods
 
-    def apply_client_authentication(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Adapt the token request parameters to the client authentication method."""
+    def replace_client_secret_with_client_assertion(
+        self, params: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Replace the client secret with an assertion, or nothing for public clients."""
         method = self.setting(
             "TOKEN_ENDPOINT_AUTH_METHOD", self.TOKEN_ENDPOINT_AUTH_METHOD
         )  # authentication method set by the client
@@ -418,7 +420,7 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
         """Return the token request parameters, including client authentication."""
         params = super().auth_complete_params(state)
         try:
-            return self.apply_client_authentication(params)
+            return self.replace_client_secret_with_client_assertion(params)
         except SocialAuthBaseException as error:
             error.stage = "token_exchange"
             raise
@@ -426,7 +428,7 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
     def refresh_token_params(self, token: str, *args, **kwargs) -> dict[str, Any]:
         """Return the refresh request parameters, including client authentication."""
         try:
-            return self.apply_client_authentication(
+            return self.replace_client_secret_with_client_assertion(
                 super().refresh_token_params(token, *args, **kwargs)
             )
         except SocialAuthBaseException as error:
