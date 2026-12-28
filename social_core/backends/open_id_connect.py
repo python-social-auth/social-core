@@ -332,10 +332,7 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
             for key_setting in ("TOKEN_ENDPOINT_AUTH_PRIVATE_KEY", "SECRET"):
                 if self.setting(key_setting):
                     raise AuthConfigurationError(
-                        self,
-                        parameter=key_setting,
-                        code="invalid_setting",
-                        stage="token_exchange",
+                        self, parameter=key_setting, code="invalid_setting"
                     )
             params.pop("client_secret", None)  # no client authentication
         if method == "private_key_jwt":
@@ -347,20 +344,14 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
         key = cast("str", self.setting(key_setting))
         if not key:
             raise AuthConfigurationError(
-                self,
-                parameter=key_setting,
-                code="missing_setting",
-                stage="token_exchange",
+                self, parameter=key_setting, code="missing_setting"
             )
         lifetime = self.setting(
             "CLIENT_ASSERTION_LIFETIME", self.CLIENT_ASSERTION_LIFETIME
         )
         if isinstance(lifetime, bool) or not isinstance(lifetime, int) or lifetime <= 0:
             raise AuthConfigurationError(
-                self,
-                parameter="CLIENT_ASSERTION_LIFETIME",
-                code="invalid_setting",
-                stage="token_exchange",
+                self, parameter="CLIENT_ASSERTION_LIFETIME", code="invalid_setting"
             )
         key_id = self.setting("TOKEN_ENDPOINT_AUTH_KEY_ID")  # client key label
         client_id, _ = self.get_key_and_secret()
@@ -378,10 +369,7 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
         ):
             if not isinstance(value, str):
                 raise AuthConfigurationError(
-                    self,
-                    parameter=name,
-                    code="invalid_setting",
-                    stage="token_exchange",
+                    self, parameter=name, code="invalid_setting"
                 )
         now = int(_time())
         # https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication
@@ -405,14 +393,10 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
                 self,
                 parameter="TOKEN_ENDPOINT_AUTH_SIGNING_ALG",
                 code="invalid_setting",
-                stage="token_exchange",
             ) from error
         except (AttributeError, PyJWTError, TypeError, ValueError) as error:
             raise AuthConfigurationError(
-                self,
-                parameter=key_setting,
-                code="invalid_setting",
-                stage="token_exchange",
+                self, parameter=key_setting, code="invalid_setting"
             ) from error
         params.pop("client_secret", None)  # remove the PSK
         params["client_assertion"] = assertion  # add the signature or HMAC
