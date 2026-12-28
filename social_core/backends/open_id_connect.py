@@ -330,8 +330,10 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
         )  # authentication method set by the client
         if method == "private_key_jwt":
             key_setting, fallback_algorithm = "TOKEN_ENDPOINT_AUTH_PRIVATE_KEY", "RS256"
+            key = cast("str", self.setting(key_setting))
         elif method == "client_secret_jwt":
             key_setting, fallback_algorithm = "SECRET", "HS256"
+            _, key = self.get_key_and_secret()
         else:
             if method == "none":
                 for forbidden_setting in ("TOKEN_ENDPOINT_AUTH_PRIVATE_KEY", "SECRET"):
@@ -341,12 +343,6 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
                         )
                 params.pop("client_secret", None)  # no client authentication
             return params
-        client_id, client_secret = self.get_key_and_secret()
-        key = (
-            client_secret
-            if method == "client_secret_jwt"
-            else cast("str", self.setting(key_setting))
-        )
         if not key:
             raise AuthConfigurationError(
                 self, parameter=key_setting, code="missing_setting"
@@ -359,6 +355,7 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
                 self, parameter="CLIENT_ASSERTION_LIFETIME", code="invalid_setting"
             )
         key_id = self.setting("TOKEN_ENDPOINT_AUTH_KEY_ID")  # client key label
+        client_id, _ = self.get_key_and_secret()
         audience = (
             self.setting("TOKEN_ENDPOINT_AUTH_AUDIENCE") or self.id_token_issuer()
         )
