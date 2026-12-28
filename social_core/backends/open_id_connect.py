@@ -90,7 +90,8 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
 
     The other methods are 'client_secret_basic', 'client_secret_post',
     'client_secret_jwt' (sends an HMAC made with the secret, not the secret) and
-    'none' (public clients). These settings are optional for the JWT methods:
+    'none' (public clients, which must also enable PKCE). These settings are
+    optional for the JWT methods:
 
     SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_KEY_ID = '<key id>'
     SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_AUDIENCE = '<audience>'  # default: the issuer
