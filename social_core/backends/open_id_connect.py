@@ -330,9 +330,10 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
             algorithm="RS256",  # signature algorithm
         )
 
-    def auth_complete_params(self, state: str | None = None) -> dict[str, Any]:
-        """Return the token request parameters, including client authentication."""
-        params = super().auth_complete_params(state)
+    def replace_client_secret_with_client_assertion(
+        self, params: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Replace the client secret with a signed assertion when configured."""
         method = self.setting(
             "TOKEN_ENDPOINT_AUTH_METHOD", self.TOKEN_ENDPOINT_AUTH_METHOD
         )  # authentication method set by the client
@@ -343,6 +344,18 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
                 "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
             )
         return params
+
+    def auth_complete_params(self, state: str | None = None) -> dict[str, Any]:
+        """Return the token request parameters, including client authentication."""
+        return self.replace_client_secret_with_client_assertion(
+            super().auth_complete_params(state)
+        )
+
+    def refresh_token_params(self, token: str, *args, **kwargs) -> dict[str, Any]:
+        """Return the refresh request parameters, including client authentication."""
+        return self.replace_client_secret_with_client_assertion(
+            super().refresh_token_params(token, *args, **kwargs)
+        )
 
     def oidc_endpoint(self) -> str:
         return cast("str", self.setting("OIDC_ENDPOINT", self.OIDC_ENDPOINT))

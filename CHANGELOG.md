@@ -11,8 +11,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 - Identify OpenID Connect UserInfo subject mismatches with `claim="sub"` and
   `context["reason"]="userinfo_subject_mismatch"` on authentication errors.
-- Support `private_key_jwt` client authentication for the authorization code
-  exchange in OpenID Connect backends. Set `TOKEN_ENDPOINT_AUTH_METHOD` to
+- Support `private_key_jwt` client authentication for logins and token refreshes
+  in OpenID Connect backends. Set `TOKEN_ENDPOINT_AUTH_METHOD` to
   `private_key_jwt` and `TOKEN_ENDPOINT_AUTH_PRIVATE_KEY` to an RSA private key
   in PEM format.
 

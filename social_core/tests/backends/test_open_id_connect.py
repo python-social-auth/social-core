@@ -260,11 +260,12 @@ class BaseOpenIdConnectTest(
 
         self.assert_pkce_enabled()
 
-    def assert_private_key_jwt_sent(self) -> None:
+    def assert_private_key_jwt_sent(self, grant_type: str) -> None:
         request = next(
             call.request
             for call in responses.calls
             if call.request.url == "https://example.com/oidc/token"
+            and parse_qs(call.request.body)["grant_type"] == grant_type
         )
         body = parse_qs(request.body)
         # check that client_secret is not in the request.
@@ -301,7 +302,7 @@ class BaseOpenIdConnectTest(
 
         self.do_login()
 
-        self.assert_private_key_jwt_sent()
+        self.assert_private_key_jwt_sent("authorization_code")
         self.assert_pkce_disabled()
 
     def test_private_key_jwt_login_with_pkce(self) -> None:
@@ -317,8 +318,24 @@ class BaseOpenIdConnectTest(
 
         self.do_login()
 
-        self.assert_private_key_jwt_sent()
+        self.assert_private_key_jwt_sent("authorization_code")
         self.assert_pkce_enabled()
+
+    def test_private_key_jwt_refresh(self) -> None:
+        """Token refreshes use a signed assertion too, not the client secret."""
+        self.strategy.set_settings(
+            {
+                **self.extra_settings(),
+                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": "private_key_jwt",
+                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_PRIVATE_KEY": CLIENT_PRIVATE_KEY,
+            }
+        )
+        social = self.login_for_refresh()
+
+        self.refresh_social(social, self.refresh_response())
+
+        self.assert_private_key_jwt_sent("refresh_token")
+        self.assertEqual(social.extra_data["access_token"], "refreshed-access-token")
 
     def test_client_assertion_is_single_use(self) -> None:
         """Every assertion has its own jti, so the provider can reject replayed ones."""
