@@ -95,6 +95,7 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
     OIDC_ENDPOINT: str | None = None
     ID_TOKEN_MAX_AGE = 600
     NONCE_LIFETIME = 1800
+    CLIENT_ASSERTION_LIFETIME = 300  # seconds
     USE_NONCE = True
     DEFAULT_SCOPE = ["openid", "profile", "email"]
     EXTRA_DATA = ["id_token", "refresh_token", ("sub", "id")]
@@ -330,7 +331,7 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
             "sub": client_id,  # subject
             "aud": self.id_token_issuer(),  # audience (identity provider)
             "jti": self.strategy.random_string(32),  # JWT ID
-            "exp": now + 300,  # expiration time (5 minutes)
+            "exp": now + self.CLIENT_ASSERTION_LIFETIME,  # expiration time
             "iat": now,  # issued at
         }
         try:
