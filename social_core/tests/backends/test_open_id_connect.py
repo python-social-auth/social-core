@@ -359,6 +359,20 @@ class BaseOpenIdConnectTest(
 
         self.assertNotEqual(first["jti"], second["jti"])
 
+    def test_client_assertion_key_id(self) -> None:
+        """The configured key ID tells the provider which public key to verify with."""
+        self.strategy.set_settings(
+            {
+                **self.extra_settings(),
+                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_PRIVATE_KEY": CLIENT_PRIVATE_KEY,
+                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_KEY_ID": "key-1",
+            }
+        )
+
+        header = jwt.get_unverified_header(self.backend.client_assertion())
+
+        self.assertEqual(header["kid"], "key-1")
+
     def test_private_key_jwt_login_without_private_key(self) -> None:
         """A missing private key stops the login before the token request is sent."""
         self.strategy.set_settings(

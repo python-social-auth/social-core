@@ -323,6 +323,7 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
                 code="missing_setting",
                 stage="token_exchange",
             )
+        key_id = self.setting("TOKEN_ENDPOINT_AUTH_KEY_ID")  # client public key label
         client_id, _ = self.get_key_and_secret()
         now = int(_time())
         # https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication
@@ -335,7 +336,12 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
             "iat": now,  # issued at
         }
         try:
-            return jwt.encode(claims, private_key, algorithm="RS256")
+            return jwt.encode(
+                claims,
+                private_key,
+                algorithm="RS256",
+                headers={"kid": key_id} if key_id else None,
+            )
         except (AttributeError, PyJWTError, TypeError) as error:
             raise AuthConfigurationError(
                 self,
