@@ -7,11 +7,13 @@ import copy
 import datetime as dt
 import json
 import unittest
-from typing import Protocol, cast
+from pathlib import Path
+from typing import TYPE_CHECKING, Protocol, cast
 from unittest.mock import patch
 
 import jwt
 import responses
+from cryptography.hazmat.primitives.serialization import load_pem_private_key
 
 from social_core.backends.open_id_connect import OpenIdConnectAuth
 from social_core.exceptions import (
@@ -32,6 +34,11 @@ from .open_id_connect import (
     OpenIdConnectTest,
 )
 from .open_id_connect_nonce import OpenIdConnectNonceAssertionsMixin
+
+if TYPE_CHECKING:
+    from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
+
+CLIENT_PRIVATE_KEY = (Path(__file__).parents[1] / "testkey.pem").read_text()
 
 
 def decode_id_token_context(id_token: str) -> dict:
@@ -252,6 +259,85 @@ class BaseOpenIdConnectTest(
         self.do_login()
 
         self.assert_pkce_enabled()
+
+    def assert_private_key_jwt_sent(self) -> None:
+        request = next(
+            call.request
+            for call in responses.calls
+            if call.request.url == "https://example.com/oidc/token"
+        )
+        body = parse_qs(request.body)
+        # check that client_secret is not in the request.
+        self.assertNotIn("Authorization", request.headers)
+        self.assertNotIn("client_secret", body)
+        self.assertEqual(body["client_id"], "a-key")
+        self.assertEqual(
+            body["client_assertion_type"],
+            "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+        )
+        claims = jwt.decode(
+            body["client_assertion"],
+            cast(
+                "RSAPublicKey",
+                load_pem_private_key(CLIENT_PRIVATE_KEY.encode(), None).public_key(),
+            ),
+            algorithms=["RS256"],
+            audience="https://example.com",
+        )
+        self.assertEqual(claims["iss"], "a-key")
+        self.assertEqual(claims["sub"], "a-key")
+        self.assertEqual(claims["aud"], "https://example.com")
+        self.assertEqual(claims["exp"] - claims["iat"], 300)
+
+    def test_private_key_jwt_login(self) -> None:
+        """The client authenticates with a signed assertion and never sends its secret."""
+        self.strategy.set_settings(
+            {
+                **self.extra_settings(),
+                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": "private_key_jwt",
+                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_PRIVATE_KEY": CLIENT_PRIVATE_KEY,
+            }
+        )
+
+        self.do_login()
+
+        self.assert_private_key_jwt_sent()
+        self.assert_pkce_disabled()
+
+    def test_private_key_jwt_login_with_pkce(self) -> None:
+        """The signed assertion is sent together with the PKCE code verifier."""
+        self.strategy.set_settings(
+            {
+                **self.extra_settings(),
+                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": "private_key_jwt",
+                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_PRIVATE_KEY": CLIENT_PRIVATE_KEY,
+                "SOCIAL_AUTH_OIDC_USE_PKCE": True,
+            }
+        )
+
+        self.do_login()
+
+        self.assert_private_key_jwt_sent()
+        self.assert_pkce_enabled()
+
+    def test_client_assertion_is_single_use(self) -> None:
+        """Every assertion has its own jti, so the provider can reject replayed ones."""
+        self.strategy.set_settings(
+            {
+                **self.extra_settings(),
+                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": "private_key_jwt",
+                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_PRIVATE_KEY": CLIENT_PRIVATE_KEY,
+            }
+        )
+
+        first, second = (
+            jwt.decode(
+                self.backend.client_assertion(), options={"verify_signature": False}
+            )
+            for _ in range(2)
+        )
+
+        self.assertNotEqual(first["jti"], second["jti"])
 
     def assert_refresh_rejected(self, body: str, code: str) -> None:
         social = self.login_for_refresh()

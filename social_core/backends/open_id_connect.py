@@ -81,6 +81,12 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
     SOCIAL_AUTH_OIDC_KEY = '<client_id>'
     SOCIAL_AUTH_OIDC_SECRET = '<client_secret>'
     SOCIAL_AUTH_OIDC_USE_PKCE = True  # optional, enables PKCE for this backend
+
+    To authenticate with a signed JWT instead of the client secret, replace
+    SOCIAL_AUTH_OIDC_SECRET with:
+
+    SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD = 'private_key_jwt'
+    SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_PRIVATE_KEY = '<RSA private key in PEM format>'
     """
 
     name = "oidc"
@@ -305,6 +311,38 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
             error.stage = "token_exchange"
             raise
         return not methods or "client_secret_basic" in methods
+
+    def client_assertion(self) -> str:
+        """Return a new signed JWT that authenticates the client to the provider."""
+        client_id, _ = self.get_key_and_secret()
+        now = int(_time())
+        # https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication
+        return jwt.encode(
+            {
+                "iss": client_id,  # issuer
+                "sub": client_id,  # subject
+                "aud": self.id_token_issuer(),  # audience (identity provider)
+                "jti": self.strategy.random_string(32),  # JWT ID
+                "exp": now + 300,  # expiration time (5 minutes)
+                "iat": now,  # issued at
+            },
+            cast("str", self.setting("TOKEN_ENDPOINT_AUTH_PRIVATE_KEY")),
+            algorithm="RS256",  # signature algorithm
+        )
+
+    def auth_complete_params(self, state: str | None = None) -> dict[str, Any]:
+        """Return the token request parameters, including client authentication."""
+        params = super().auth_complete_params(state)
+        method = self.setting(
+            "TOKEN_ENDPOINT_AUTH_METHOD", self.TOKEN_ENDPOINT_AUTH_METHOD
+        )  # authentication method set by the client
+        if method == "private_key_jwt":
+            params.pop("client_secret", None)  # remove the PSK
+            params["client_assertion"] = self.client_assertion()  # add the signature
+            params["client_assertion_type"] = (
+                "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
+            )
+        return params
 
     def oidc_endpoint(self) -> str:
         return cast("str", self.setting("OIDC_ENDPOINT", self.OIDC_ENDPOINT))
