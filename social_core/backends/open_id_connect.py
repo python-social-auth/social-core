@@ -364,9 +364,17 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
             )
         key_id = self.setting("TOKEN_ENDPOINT_AUTH_KEY_ID")  # client key label
         client_id, _ = self.get_key_and_secret()
+        audience = (
+            self.setting("TOKEN_ENDPOINT_AUTH_AUDIENCE") or self.id_token_issuer()
+        )
+        algorithm = (
+            self.setting("TOKEN_ENDPOINT_AUTH_SIGNING_ALG") or fallback_algorithm
+        )
         for name, value in (
             ("KEY", client_id),
             ("TOKEN_ENDPOINT_AUTH_KEY_ID", key_id or ""),
+            ("TOKEN_ENDPOINT_AUTH_AUDIENCE", audience),
+            ("TOKEN_ENDPOINT_AUTH_SIGNING_ALG", algorithm),
         ):
             if not isinstance(value, str):
                 raise AuthConfigurationError(
@@ -380,8 +388,7 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
         claims = {
             "iss": client_id,  # issuer
             "sub": client_id,  # subject
-            "aud": self.setting("TOKEN_ENDPOINT_AUTH_AUDIENCE")
-            or self.id_token_issuer(),  # audience (identity provider)
+            "aud": audience,  # audience (identity provider)
             "jti": self.strategy.random_string(32),  # JWT ID
             "exp": now + lifetime,  # expiration time
             "iat": now,  # issued at
@@ -390,8 +397,7 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
             assertion = jwt.encode(
                 claims,
                 key,
-                algorithm=self.setting("TOKEN_ENDPOINT_AUTH_SIGNING_ALG")
-                or fallback_algorithm,
+                algorithm=algorithm,
                 headers={"kid": key_id} if key_id else None,
             )
         except NotImplementedError as error:

@@ -676,20 +676,22 @@ class BaseOpenIdConnectTest(
                     error.exception.parameter, "TOKEN_ENDPOINT_AUTH_PRIVATE_KEY"
                 )
 
-    def test_client_assertion_with_non_text_ids(self) -> None:
-        """A client or key ID that is not text is not reported as a private key error."""
-        for id_setting, value in (
+    def test_client_assertion_with_non_text_settings(self) -> None:
+        """A setting that must be text is not reported as a private key error."""
+        for text_setting, value in (
             ("KEY", None),
             ("KEY", 1234),
             ("TOKEN_ENDPOINT_AUTH_KEY_ID", 1234),
+            ("TOKEN_ENDPOINT_AUTH_AUDIENCE", 1234),
+            ("TOKEN_ENDPOINT_AUTH_SIGNING_ALG", ["RS256"]),
         ):
-            with self.subTest(id_setting, value=value):
+            with self.subTest(text_setting, value=value):
                 self.strategy.set_settings(
                     {
                         **self.extra_settings(),
                         "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": "private_key_jwt",
                         "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_PRIVATE_KEY": CLIENT_PRIVATE_KEY,
-                        f"SOCIAL_AUTH_OIDC_{id_setting}": value,
+                        f"SOCIAL_AUTH_OIDC_{text_setting}": value,
                     }
                 )
 
@@ -698,7 +700,9 @@ class BaseOpenIdConnectTest(
                 ) as error:
                     self.backend.auth_complete_params()
 
-                self.assertEqual(error.exception.parameter, id_setting)
+                self.assertEqual(error.exception.parameter, text_setting)
+                # set_settings keeps earlier values, so clear this one
+                self.strategy.set_settings({f"SOCIAL_AUTH_OIDC_{text_setting}": None})
 
     def test_client_assertion_keeps_provider_errors(self) -> None:
         """A provider without an issuer is not reported as a private key error."""
