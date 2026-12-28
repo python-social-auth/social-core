@@ -340,9 +340,16 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
             return jwt.encode(
                 claims,
                 private_key,
-                algorithm="RS256",
+                algorithm=self.setting("TOKEN_ENDPOINT_AUTH_SIGNING_ALG") or "RS256",
                 headers={"kid": key_id} if key_id else None,
             )
+        except NotImplementedError as error:
+            raise AuthConfigurationError(
+                self,
+                parameter="TOKEN_ENDPOINT_AUTH_SIGNING_ALG",
+                code="invalid_setting",
+                stage="token_exchange",
+            ) from error
         except (AttributeError, PyJWTError, TypeError) as error:
             raise AuthConfigurationError(
                 self,
