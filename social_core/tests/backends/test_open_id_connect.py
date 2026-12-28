@@ -676,6 +676,30 @@ class BaseOpenIdConnectTest(
                     error.exception.parameter, "TOKEN_ENDPOINT_AUTH_PRIVATE_KEY"
                 )
 
+    def test_client_assertion_with_non_text_ids(self) -> None:
+        """A client or key ID that is not text is not reported as a private key error."""
+        for id_setting, value in (
+            ("KEY", None),
+            ("KEY", 1234),
+            ("TOKEN_ENDPOINT_AUTH_KEY_ID", 1234),
+        ):
+            with self.subTest(id_setting, value=value):
+                self.strategy.set_settings(
+                    {
+                        **self.extra_settings(),
+                        "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": "private_key_jwt",
+                        "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_PRIVATE_KEY": CLIENT_PRIVATE_KEY,
+                        f"SOCIAL_AUTH_OIDC_{id_setting}": value,
+                    }
+                )
+
+                with assert_auth_error(
+                    self, AuthConfigurationError, "invalid_setting"
+                ) as error:
+                    self.backend.auth_complete_params()
+
+                self.assertEqual(error.exception.parameter, id_setting)
+
     def test_client_assertion_keeps_provider_errors(self) -> None:
         """A provider without an issuer is not reported as a private key error."""
         self.strategy.set_settings(

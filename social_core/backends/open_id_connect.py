@@ -363,6 +363,17 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
             )
         key_id = self.setting("TOKEN_ENDPOINT_AUTH_KEY_ID")  # client key label
         client_id, _ = self.get_key_and_secret()
+        for name, value in (
+            ("KEY", client_id),
+            ("TOKEN_ENDPOINT_AUTH_KEY_ID", key_id or ""),
+        ):
+            if not isinstance(value, str):
+                raise AuthConfigurationError(
+                    self,
+                    parameter=name,
+                    code="invalid_setting",
+                    stage="token_exchange",
+                )
         now = int(_time())
         # https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication
         claims = {
