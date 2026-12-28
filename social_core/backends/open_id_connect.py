@@ -327,13 +327,21 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
         method = self.setting(
             "TOKEN_ENDPOINT_AUTH_METHOD", self.TOKEN_ENDPOINT_AUTH_METHOD
         )  # authentication method set by the client
+        if method == "none":
+            for key_setting in ("TOKEN_ENDPOINT_AUTH_PRIVATE_KEY", "SECRET"):
+                if self.setting(key_setting):
+                    raise AuthConfigurationError(
+                        self,
+                        parameter=key_setting,
+                        code="invalid_setting",
+                        stage="token_exchange",
+                    )
+            params.pop("client_secret", None)  # no client authentication
         if method == "private_key_jwt":
             key_setting, fallback_algorithm = "TOKEN_ENDPOINT_AUTH_PRIVATE_KEY", "RS256"
         elif method == "client_secret_jwt":
             key_setting, fallback_algorithm = "SECRET", "HS256"
         else:
-            if method == "none":
-                params.pop("client_secret", None)  # no client authentication
             return params
         key = cast("str", self.setting(key_setting))
         if not key:

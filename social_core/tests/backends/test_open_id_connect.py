@@ -419,13 +419,14 @@ class BaseOpenIdConnectTest(
 
                 self.assertEqual(error.exception.parameter, "SECRET")
 
-    def test_public_client_never_sends_secret(self) -> None:
-        """With the none method a leftover secret is not sent on login or refresh."""
+    def test_public_client_sends_only_client_id(self) -> None:
+        """With the none method logins and refreshes carry no client authentication."""
         self.strategy.set_settings(
             {
                 **self.extra_settings(),
-                "SOCIAL_AUTH_OIDC_SECRET": CLIENT_SECRET,
+                "SOCIAL_AUTH_OIDC_SECRET": None,
                 "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": "none",
+                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_PRIVATE_KEY": None,
             }
         )
         social = self.login_for_refresh()
@@ -445,6 +446,29 @@ class BaseOpenIdConnectTest(
             self.assertNotIn("client_secret", body)
             self.assertNotIn("client_assertion", body)
             self.assertNotIn("Authorization", request.headers)
+        self.assertNotIn("client_secret", self.backend.auth_complete_params())
+
+    def test_public_client_with_configured_key(self) -> None:
+        """The none method contradicts a configured key, so the login is stopped."""
+        for key_setting, key in (
+            ("SECRET", CLIENT_SECRET),
+            ("TOKEN_ENDPOINT_AUTH_PRIVATE_KEY", CLIENT_PRIVATE_KEY),
+        ):
+            with self.subTest(key_setting):
+                self.strategy.set_settings(
+                    {
+                        **self.extra_settings(),
+                        "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": "none",
+                        f"SOCIAL_AUTH_OIDC_{key_setting}": key,
+                    }
+                )
+
+                with assert_auth_error(
+                    self, AuthConfigurationError, "invalid_setting"
+                ) as error:
+                    self.do_login()
+
+                self.assertEqual(error.exception.parameter, key_setting)
 
     def test_client_assertion_is_single_use(self) -> None:
         """Every assertion has its own jti, so the provider can reject replayed ones."""
