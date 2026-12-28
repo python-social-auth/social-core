@@ -329,20 +329,30 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
             "TOKEN_ENDPOINT_AUTH_METHOD", self.TOKEN_ENDPOINT_AUTH_METHOD
         )  # authentication method set by the client
         if method == "private_key_jwt":
-            key_setting, fallback_algorithm = "TOKEN_ENDPOINT_AUTH_PRIVATE_KEY", "RS256"
-            key = cast("str", self.setting(key_setting))
+            key_setting = "TOKEN_ENDPOINT_AUTH_PRIVATE_KEY"
+            private_key = cast("str", self.setting(key_setting))
+            credentials = self.client_assertion_params(
+                key_setting, private_key, "RS256"
+            )
         elif method == "client_secret_jwt":
-            key_setting, fallback_algorithm = "SECRET", "HS256"
-            _, key = self.get_key_and_secret()
+            _, client_secret = self.get_key_and_secret()
+            credentials = self.client_assertion_params("SECRET", client_secret, "HS256")
+        elif method == "none":
+            for forbidden_setting in ("TOKEN_ENDPOINT_AUTH_PRIVATE_KEY", "SECRET"):
+                if self.setting(forbidden_setting):
+                    raise AuthConfigurationError(
+                        self, parameter=forbidden_setting, code="invalid_setting"
+                    )
+            credentials = {}
         else:
-            if method == "none":
-                for forbidden_setting in ("TOKEN_ENDPOINT_AUTH_PRIVATE_KEY", "SECRET"):
-                    if self.setting(forbidden_setting):
-                        raise AuthConfigurationError(
-                            self, parameter=forbidden_setting, code="invalid_setting"
-                        )
-                params.pop("client_secret", None)  # no client authentication
             return params
+        params.pop("client_secret", None)  # these methods never send the secret
+        return {**params, **credentials}
+
+    def client_assertion_params(
+        self, key_setting: str, key: str, fallback_algorithm: str
+    ) -> dict[str, str]:
+        """Return the parameters that authenticate the client with a signature or HMAC."""
         if not key:
             raise AuthConfigurationError(
                 self, parameter=key_setting, code="missing_setting"
@@ -399,12 +409,10 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
             raise AuthConfigurationError(
                 self, parameter=key_setting, code="invalid_setting"
             ) from error
-        params.pop("client_secret", None)  # remove the PSK
-        params["client_assertion"] = assertion  # add the signature or HMAC
-        params["client_assertion_type"] = (
-            "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
-        )
-        return params
+        return {
+            "client_assertion": assertion,
+            "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+        }
 
     def auth_complete_params(self, state: str | None = None) -> dict[str, Any]:
         """Return the token request parameters, including client authentication."""
