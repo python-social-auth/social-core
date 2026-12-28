@@ -323,6 +323,16 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
                 code="missing_setting",
                 stage="token_exchange",
             )
+        lifetime = self.setting(
+            "CLIENT_ASSERTION_LIFETIME", self.CLIENT_ASSERTION_LIFETIME
+        )
+        if isinstance(lifetime, bool) or not isinstance(lifetime, int) or lifetime <= 0:
+            raise AuthConfigurationError(
+                self,
+                parameter="CLIENT_ASSERTION_LIFETIME",
+                code="invalid_setting",
+                stage="token_exchange",
+            )
         key_id = self.setting("TOKEN_ENDPOINT_AUTH_KEY_ID")  # client public key label
         client_id, _ = self.get_key_and_secret()
         now = int(_time())
@@ -333,7 +343,7 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
             "aud": self.setting("TOKEN_ENDPOINT_AUTH_AUDIENCE")
             or self.id_token_issuer(),  # audience (identity provider)
             "jti": self.strategy.random_string(32),  # JWT ID
-            "exp": now + self.CLIENT_ASSERTION_LIFETIME,  # expiration time
+            "exp": now + lifetime,  # expiration time
             "iat": now,  # issued at
         }
         try:

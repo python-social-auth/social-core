@@ -423,6 +423,41 @@ class BaseOpenIdConnectTest(
 
         self.assertEqual(error.exception.parameter, "TOKEN_ENDPOINT_AUTH_SIGNING_ALG")
 
+    def test_client_assertion_lifetime(self) -> None:
+        """The assertion expires after the configured number of seconds."""
+        self.strategy.set_settings(
+            {
+                **self.extra_settings(),
+                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_PRIVATE_KEY": CLIENT_PRIVATE_KEY,
+                "SOCIAL_AUTH_OIDC_CLIENT_ASSERTION_LIFETIME": 60,
+            }
+        )
+
+        claims = jwt.decode(
+            self.backend.client_assertion(), options={"verify_signature": False}
+        )
+
+        self.assertEqual(claims["exp"] - claims["iat"], 60)
+
+    def test_client_assertion_with_invalid_lifetime(self) -> None:
+        """Only a positive whole number of seconds is accepted as lifetime."""
+        for lifetime in (0, -1, True, "60", None):
+            with self.subTest(lifetime=lifetime):
+                self.strategy.set_settings(
+                    {
+                        **self.extra_settings(),
+                        "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_PRIVATE_KEY": CLIENT_PRIVATE_KEY,
+                        "SOCIAL_AUTH_OIDC_CLIENT_ASSERTION_LIFETIME": lifetime,
+                    }
+                )
+
+                with assert_auth_error(
+                    self, AuthConfigurationError, "invalid_setting"
+                ) as error:
+                    self.backend.client_assertion()
+
+                self.assertEqual(error.exception.parameter, "CLIENT_ASSERTION_LIFETIME")
+
     def test_private_key_jwt_login_without_private_key(self) -> None:
         """A missing private key stops the login before the token request is sent."""
         self.strategy.set_settings(
