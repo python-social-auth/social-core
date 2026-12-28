@@ -314,21 +314,34 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
 
     def client_assertion(self) -> str:
         """Return a new signed JWT that authenticates the client to the provider."""
+        private_key = cast("str", self.setting("TOKEN_ENDPOINT_AUTH_PRIVATE_KEY"))
+        if not private_key:
+            raise AuthConfigurationError(
+                self,
+                parameter="TOKEN_ENDPOINT_AUTH_PRIVATE_KEY",
+                code="missing_setting",
+                stage="token_exchange",
+            )
         client_id, _ = self.get_key_and_secret()
         now = int(_time())
         # https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication
-        return jwt.encode(
-            {
-                "iss": client_id,  # issuer
-                "sub": client_id,  # subject
-                "aud": self.id_token_issuer(),  # audience (identity provider)
-                "jti": self.strategy.random_string(32),  # JWT ID
-                "exp": now + 300,  # expiration time (5 minutes)
-                "iat": now,  # issued at
-            },
-            cast("str", self.setting("TOKEN_ENDPOINT_AUTH_PRIVATE_KEY")),
-            algorithm="RS256",  # signature algorithm
-        )
+        claims = {
+            "iss": client_id,  # issuer
+            "sub": client_id,  # subject
+            "aud": self.id_token_issuer(),  # audience (identity provider)
+            "jti": self.strategy.random_string(32),  # JWT ID
+            "exp": now + 300,  # expiration time (5 minutes)
+            "iat": now,  # issued at
+        }
+        try:
+            return jwt.encode(claims, private_key, algorithm="RS256")
+        except (AttributeError, PyJWTError, TypeError) as error:
+            raise AuthConfigurationError(
+                self,
+                parameter="TOKEN_ENDPOINT_AUTH_PRIVATE_KEY",
+                code="invalid_setting",
+                stage="token_exchange",
+            ) from error
 
     def replace_client_secret_with_client_assertion(
         self, params: dict[str, Any]
@@ -353,9 +366,13 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
 
     def refresh_token_params(self, token: str, *args, **kwargs) -> dict[str, Any]:
         """Return the refresh request parameters, including client authentication."""
-        return self.replace_client_secret_with_client_assertion(
-            super().refresh_token_params(token, *args, **kwargs)
-        )
+        try:
+            return self.replace_client_secret_with_client_assertion(
+                super().refresh_token_params(token, *args, **kwargs)
+            )
+        except SocialAuthBaseException as error:
+            error.stage = "refresh"
+            raise
 
     def oidc_endpoint(self) -> str:
         return cast("str", self.setting("OIDC_ENDPOINT", self.OIDC_ENDPOINT))

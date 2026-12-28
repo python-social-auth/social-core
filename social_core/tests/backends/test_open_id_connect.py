@@ -13,7 +13,11 @@ from unittest.mock import patch
 
 import jwt
 import responses
-from cryptography.hazmat.primitives.serialization import load_pem_private_key
+from cryptography.hazmat.primitives.serialization import (
+    Encoding,
+    PublicFormat,
+    load_pem_private_key,
+)
 
 from social_core.backends.open_id_connect import OpenIdConnectAuth
 from social_core.exceptions import (
@@ -342,7 +346,6 @@ class BaseOpenIdConnectTest(
         self.strategy.set_settings(
             {
                 **self.extra_settings(),
-                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": "private_key_jwt",
                 "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_PRIVATE_KEY": CLIENT_PRIVATE_KEY,
             }
         )
@@ -355,6 +358,88 @@ class BaseOpenIdConnectTest(
         )
 
         self.assertNotEqual(first["jti"], second["jti"])
+
+    def test_private_key_jwt_login_without_private_key(self) -> None:
+        """A missing private key stops the login before the token request is sent."""
+        self.strategy.set_settings(
+            {
+                **self.extra_settings(),
+                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": "private_key_jwt",
+            }
+        )
+
+        with assert_auth_error(
+            self, AuthConfigurationError, "missing_setting"
+        ) as error:
+            self.do_login()
+
+        self.assertEqual(error.exception.parameter, "TOKEN_ENDPOINT_AUTH_PRIVATE_KEY")
+        self.assertEqual(error.exception.stage, "token_exchange")
+        self.assertNotIn(
+            "https://example.com/oidc/token",
+            [call.request.url for call in responses.calls],
+        )
+
+    def test_private_key_jwt_refresh_without_private_key(self) -> None:
+        """A missing private key is reported as a refresh error during a refresh."""
+        social = self.login_for_refresh()
+        self.strategy.set_settings(
+            {
+                **self.extra_settings(),
+                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": "private_key_jwt",
+            }
+        )
+
+        with assert_auth_error(
+            self, AuthConfigurationError, "missing_setting"
+        ) as error:
+            self.refresh_social(social, self.refresh_response())
+
+        self.assertEqual(error.exception.parameter, "TOKEN_ENDPOINT_AUTH_PRIVATE_KEY")
+        self.assertEqual(error.exception.stage, "refresh")
+
+    def test_client_assertion_with_invalid_private_key(self) -> None:
+        """A key that cannot sign is reported as an invalid setting."""
+        private_key = load_pem_private_key(CLIENT_PRIVATE_KEY.encode(), None)
+        public_key = private_key.public_key().public_bytes(
+            Encoding.PEM, PublicFormat.SubjectPublicKeyInfo
+        )
+        for desc, key in (
+            ("not a key", "not-a-key"),  # PyJWTError
+            ("not a string", 42),  # TypeError
+            ("public key", public_key.decode()),  # AttributeError
+        ):
+            with self.subTest(desc):
+                self.strategy.set_settings(
+                    {
+                        **self.extra_settings(),
+                        "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_PRIVATE_KEY": key,
+                    }
+                )
+
+                with assert_auth_error(
+                    self, AuthConfigurationError, "invalid_setting"
+                ) as error:
+                    self.backend.client_assertion()
+
+                self.assertEqual(
+                    error.exception.parameter, "TOKEN_ENDPOINT_AUTH_PRIVATE_KEY"
+                )
+
+    def test_client_assertion_keeps_provider_errors(self) -> None:
+        """A provider without an issuer is not reported as a private key error."""
+        self.strategy.set_settings(
+            {
+                **self.extra_settings(),
+                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_PRIVATE_KEY": CLIENT_PRIVATE_KEY,
+            }
+        )
+
+        with (
+            patch.object(self.backend, "oidc_config", return_value={}),
+            assert_auth_error(self, AuthResponseError, "missing_claim"),
+        ):
+            self.backend.client_assertion()
 
     def assert_refresh_rejected(self, body: str, code: str) -> None:
         social = self.login_for_refresh()
