@@ -313,13 +313,24 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
             raise
         return not methods or "client_secret_basic" in methods
 
-    def client_assertion(self) -> str:
-        """Return a new signed JWT that authenticates the client to the provider."""
-        private_key = cast("str", self.setting("TOKEN_ENDPOINT_AUTH_PRIVATE_KEY"))
-        if not private_key:
+    def replace_client_secret_with_client_assertion(
+        self, params: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Replace the client secret with a signed or HMAC-protected JWT if configured."""
+        method = self.setting(
+            "TOKEN_ENDPOINT_AUTH_METHOD", self.TOKEN_ENDPOINT_AUTH_METHOD
+        )  # authentication method set by the client
+        if method == "private_key_jwt":
+            key_setting, fallback_algorithm = "TOKEN_ENDPOINT_AUTH_PRIVATE_KEY", "RS256"
+        elif method == "client_secret_jwt":
+            key_setting, fallback_algorithm = "SECRET", "HS256"
+        else:
+            return params
+        key = cast("str", self.setting(key_setting))
+        if not key:
             raise AuthConfigurationError(
                 self,
-                parameter="TOKEN_ENDPOINT_AUTH_PRIVATE_KEY",
+                parameter=key_setting,
                 code="missing_setting",
                 stage="token_exchange",
             )
@@ -333,7 +344,7 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
                 code="invalid_setting",
                 stage="token_exchange",
             )
-        key_id = self.setting("TOKEN_ENDPOINT_AUTH_KEY_ID")  # client public key label
+        key_id = self.setting("TOKEN_ENDPOINT_AUTH_KEY_ID")  # client key label
         client_id, _ = self.get_key_and_secret()
         now = int(_time())
         # https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication
@@ -347,10 +358,11 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
             "iat": now,  # issued at
         }
         try:
-            return jwt.encode(
+            assertion = jwt.encode(
                 claims,
-                private_key,
-                algorithm=self.setting("TOKEN_ENDPOINT_AUTH_SIGNING_ALG") or "RS256",
+                key,
+                algorithm=self.setting("TOKEN_ENDPOINT_AUTH_SIGNING_ALG")
+                or fallback_algorithm,
                 headers={"kid": key_id} if key_id else None,
             )
         except NotImplementedError as error:
@@ -360,27 +372,18 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
                 code="invalid_setting",
                 stage="token_exchange",
             ) from error
-        except (AttributeError, PyJWTError, TypeError) as error:
+        except (AttributeError, PyJWTError, TypeError, ValueError) as error:
             raise AuthConfigurationError(
                 self,
-                parameter="TOKEN_ENDPOINT_AUTH_PRIVATE_KEY",
+                parameter=key_setting,
                 code="invalid_setting",
                 stage="token_exchange",
             ) from error
-
-    def replace_client_secret_with_client_assertion(
-        self, params: dict[str, Any]
-    ) -> dict[str, Any]:
-        """Replace the client secret with a signed assertion when configured."""
-        method = self.setting(
-            "TOKEN_ENDPOINT_AUTH_METHOD", self.TOKEN_ENDPOINT_AUTH_METHOD
-        )  # authentication method set by the client
-        if method == "private_key_jwt":
-            params.pop("client_secret", None)  # remove the PSK
-            params["client_assertion"] = self.client_assertion()  # add the signature
-            params["client_assertion_type"] = (
-                "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
-            )
+        params.pop("client_secret", None)  # remove the PSK
+        params["client_assertion"] = assertion  # add the signature or HMAC
+        params["client_assertion_type"] = (
+            "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
+        )
         return params
 
     def auth_complete_params(self, state: str | None = None) -> dict[str, Any]:

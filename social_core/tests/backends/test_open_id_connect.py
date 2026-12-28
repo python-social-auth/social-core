@@ -43,6 +43,11 @@ if TYPE_CHECKING:
     from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
 
 CLIENT_PRIVATE_KEY = (Path(__file__).parents[1] / "testkey.pem").read_text()
+CLIENT_PUBLIC_KEY = cast(
+    "RSAPublicKey",
+    load_pem_private_key(CLIENT_PRIVATE_KEY.encode(), None).public_key(),
+)
+CLIENT_SECRET = "a-secret-key-of-at-least-32-bytes"
 
 
 def decode_id_token_context(id_token: str) -> dict:
@@ -264,8 +269,12 @@ class BaseOpenIdConnectTest(
 
         self.assert_pkce_enabled()
 
-    def assert_private_key_jwt_sent(
-        self, grant_type: str, audience: str = "https://example.com"
+    def assert_client_assertion_sent(
+        self,
+        grant_type: str,
+        audience: str = "https://example.com",
+        key: RSAPublicKey | str = CLIENT_PUBLIC_KEY,
+        algorithm: str = "RS256",
     ) -> None:
         request = next(
             call.request
@@ -284,11 +293,8 @@ class BaseOpenIdConnectTest(
         )
         claims = jwt.decode(
             body["client_assertion"],
-            cast(
-                "RSAPublicKey",
-                load_pem_private_key(CLIENT_PRIVATE_KEY.encode(), None).public_key(),
-            ),
-            algorithms=["RS256"],
+            key,
+            algorithms=[algorithm],
             audience=audience,
         )
         self.assertEqual(claims["iss"], "a-key")
@@ -308,7 +314,7 @@ class BaseOpenIdConnectTest(
 
         self.do_login()
 
-        self.assert_private_key_jwt_sent("authorization_code")
+        self.assert_client_assertion_sent("authorization_code")
         self.assert_pkce_disabled()
 
     def test_private_key_jwt_login_with_pkce(self) -> None:
@@ -324,7 +330,7 @@ class BaseOpenIdConnectTest(
 
         self.do_login()
 
-        self.assert_private_key_jwt_sent("authorization_code")
+        self.assert_client_assertion_sent("authorization_code")
         self.assert_pkce_enabled()
 
     def test_private_key_jwt_login_with_custom_audience(self) -> None:
@@ -340,7 +346,7 @@ class BaseOpenIdConnectTest(
 
         self.do_login()
 
-        self.assert_private_key_jwt_sent(
+        self.assert_client_assertion_sent(
             "authorization_code", audience="https://example.com/oidc/token"
         )
 
@@ -357,21 +363,76 @@ class BaseOpenIdConnectTest(
 
         self.refresh_social(social, self.refresh_response())
 
-        self.assert_private_key_jwt_sent("refresh_token")
+        self.assert_client_assertion_sent("refresh_token")
         self.assertEqual(social.extra_data["access_token"], "refreshed-access-token")
+
+    def test_client_secret_jwt_login(self) -> None:
+        """The client proves it knows its secret with an HMAC and never sends it."""
+        self.strategy.set_settings(
+            {
+                **self.extra_settings(),
+                "SOCIAL_AUTH_OIDC_SECRET": CLIENT_SECRET,
+                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": "client_secret_jwt",
+            }
+        )
+
+        self.do_login()
+
+        self.assert_client_assertion_sent(
+            "authorization_code", key=CLIENT_SECRET, algorithm="HS256"
+        )
+
+    def test_client_secret_jwt_refresh(self) -> None:
+        """Token refreshes use the HMAC too and never send the secret."""
+        self.strategy.set_settings(
+            {
+                **self.extra_settings(),
+                "SOCIAL_AUTH_OIDC_SECRET": CLIENT_SECRET,
+                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": "client_secret_jwt",
+            }
+        )
+        social = self.login_for_refresh()
+
+        self.refresh_social(social, self.refresh_response())
+
+        self.assert_client_assertion_sent(
+            "refresh_token", key=CLIENT_SECRET, algorithm="HS256"
+        )
+
+    def test_client_secret_jwt_with_unusable_secret(self) -> None:
+        """A missing or unusable secret is reported with its own setting name."""
+        for desc, key, code in (
+            ("missing", None, "missing_setting"),
+            ("not a string", 42, "invalid_setting"),  # TypeError
+        ):
+            with self.subTest(desc):
+                self.strategy.set_settings(
+                    {
+                        **self.extra_settings(),
+                        "SOCIAL_AUTH_OIDC_SECRET": key,
+                        "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": "client_secret_jwt",
+                    }
+                )
+
+                with assert_auth_error(self, AuthConfigurationError, code) as error:
+                    self.do_login()
+
+                self.assertEqual(error.exception.parameter, "SECRET")
 
     def test_client_assertion_is_single_use(self) -> None:
         """Every assertion has its own jti, so the provider can reject replayed ones."""
         self.strategy.set_settings(
             {
                 **self.extra_settings(),
+                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": "private_key_jwt",
                 "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_PRIVATE_KEY": CLIENT_PRIVATE_KEY,
             }
         )
 
         first, second = (
             jwt.decode(
-                self.backend.client_assertion(), options={"verify_signature": False}
+                self.backend.auth_complete_params()["client_assertion"],
+                options={"verify_signature": False},
             )
             for _ in range(2)
         )
@@ -383,12 +444,15 @@ class BaseOpenIdConnectTest(
         self.strategy.set_settings(
             {
                 **self.extra_settings(),
+                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": "private_key_jwt",
                 "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_PRIVATE_KEY": CLIENT_PRIVATE_KEY,
                 "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_KEY_ID": "key-1",
             }
         )
 
-        header = jwt.get_unverified_header(self.backend.client_assertion())
+        header = jwt.get_unverified_header(
+            self.backend.auth_complete_params()["client_assertion"]
+        )
 
         self.assertEqual(header["kid"], "key-1")
 
@@ -397,12 +461,15 @@ class BaseOpenIdConnectTest(
         self.strategy.set_settings(
             {
                 **self.extra_settings(),
+                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": "private_key_jwt",
                 "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_PRIVATE_KEY": CLIENT_PRIVATE_KEY,
                 "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_SIGNING_ALG": "PS256",
             }
         )
 
-        header = jwt.get_unverified_header(self.backend.client_assertion())
+        header = jwt.get_unverified_header(
+            self.backend.auth_complete_params()["client_assertion"]
+        )
 
         self.assertEqual(header["alg"], "PS256")
 
@@ -411,6 +478,7 @@ class BaseOpenIdConnectTest(
         self.strategy.set_settings(
             {
                 **self.extra_settings(),
+                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": "private_key_jwt",
                 "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_PRIVATE_KEY": CLIENT_PRIVATE_KEY,
                 "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_SIGNING_ALG": "RS257",
             }
@@ -419,22 +487,53 @@ class BaseOpenIdConnectTest(
         with assert_auth_error(
             self, AuthConfigurationError, "invalid_setting"
         ) as error:
-            self.backend.client_assertion()
+            self.backend.auth_complete_params()
 
         self.assertEqual(error.exception.parameter, "TOKEN_ENDPOINT_AUTH_SIGNING_ALG")
+
+    def test_client_assertion_with_mismatched_algorithm(self) -> None:
+        """A key cannot be used with an algorithm meant for another type of key."""
+        for method, key_setting, key, algorithm in (
+            (
+                "private_key_jwt",
+                "TOKEN_ENDPOINT_AUTH_PRIVATE_KEY",
+                CLIENT_PRIVATE_KEY,
+                "HS256",
+            ),
+            ("client_secret_jwt", "SECRET", CLIENT_SECRET, "RS256"),
+            ("client_secret_jwt", "SECRET", CLIENT_SECRET, "ES256"),  # ValueError
+        ):
+            with self.subTest(method=method, algorithm=algorithm):
+                self.strategy.set_settings(
+                    {
+                        **self.extra_settings(),
+                        "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": method,
+                        f"SOCIAL_AUTH_OIDC_{key_setting}": key,
+                        "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_SIGNING_ALG": algorithm,
+                    }
+                )
+
+                with assert_auth_error(
+                    self, AuthConfigurationError, "invalid_setting"
+                ) as error:
+                    self.backend.auth_complete_params()
+
+                self.assertEqual(error.exception.parameter, key_setting)
 
     def test_client_assertion_lifetime(self) -> None:
         """The assertion expires after the configured number of seconds."""
         self.strategy.set_settings(
             {
                 **self.extra_settings(),
+                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": "private_key_jwt",
                 "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_PRIVATE_KEY": CLIENT_PRIVATE_KEY,
                 "SOCIAL_AUTH_OIDC_CLIENT_ASSERTION_LIFETIME": 60,
             }
         )
 
         claims = jwt.decode(
-            self.backend.client_assertion(), options={"verify_signature": False}
+            self.backend.auth_complete_params()["client_assertion"],
+            options={"verify_signature": False},
         )
 
         self.assertEqual(claims["exp"] - claims["iat"], 60)
@@ -446,6 +545,7 @@ class BaseOpenIdConnectTest(
                 self.strategy.set_settings(
                     {
                         **self.extra_settings(),
+                        "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": "private_key_jwt",
                         "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_PRIVATE_KEY": CLIENT_PRIVATE_KEY,
                         "SOCIAL_AUTH_OIDC_CLIENT_ASSERTION_LIFETIME": lifetime,
                     }
@@ -454,7 +554,7 @@ class BaseOpenIdConnectTest(
                 with assert_auth_error(
                     self, AuthConfigurationError, "invalid_setting"
                 ) as error:
-                    self.backend.client_assertion()
+                    self.backend.auth_complete_params()
 
                 self.assertEqual(error.exception.parameter, "CLIENT_ASSERTION_LIFETIME")
 
@@ -499,8 +599,7 @@ class BaseOpenIdConnectTest(
 
     def test_client_assertion_with_invalid_private_key(self) -> None:
         """A key that cannot sign is reported as an invalid setting."""
-        private_key = load_pem_private_key(CLIENT_PRIVATE_KEY.encode(), None)
-        public_key = private_key.public_key().public_bytes(
+        public_key = CLIENT_PUBLIC_KEY.public_bytes(
             Encoding.PEM, PublicFormat.SubjectPublicKeyInfo
         )
         for desc, key in (
@@ -512,6 +611,7 @@ class BaseOpenIdConnectTest(
                 self.strategy.set_settings(
                     {
                         **self.extra_settings(),
+                        "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": "private_key_jwt",
                         "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_PRIVATE_KEY": key,
                     }
                 )
@@ -519,7 +619,7 @@ class BaseOpenIdConnectTest(
                 with assert_auth_error(
                     self, AuthConfigurationError, "invalid_setting"
                 ) as error:
-                    self.backend.client_assertion()
+                    self.backend.auth_complete_params()
 
                 self.assertEqual(
                     error.exception.parameter, "TOKEN_ENDPOINT_AUTH_PRIVATE_KEY"
@@ -530,6 +630,7 @@ class BaseOpenIdConnectTest(
         self.strategy.set_settings(
             {
                 **self.extra_settings(),
+                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": "private_key_jwt",
                 "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_PRIVATE_KEY": CLIENT_PRIVATE_KEY,
             }
         )
@@ -538,7 +639,7 @@ class BaseOpenIdConnectTest(
             patch.object(self.backend, "oidc_config", return_value={}),
             assert_auth_error(self, AuthResponseError, "missing_claim"),
         ):
-            self.backend.client_assertion()
+            self.backend.auth_complete_params()
 
     def assert_refresh_rejected(self, body: str, code: str) -> None:
         social = self.login_for_refresh()
