@@ -313,10 +313,8 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
             raise
         return not methods or "client_secret_basic" in methods
 
-    def replace_client_secret_with_client_assertion(
-        self, params: dict[str, Any]
-    ) -> dict[str, Any]:
-        """Replace the client secret with a signed or HMAC-protected JWT if configured."""
+    def apply_client_authentication(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Adapt the token request parameters to the client authentication method."""
         method = self.setting(
             "TOKEN_ENDPOINT_AUTH_METHOD", self.TOKEN_ENDPOINT_AUTH_METHOD
         )  # authentication method set by the client
@@ -325,6 +323,8 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
         elif method == "client_secret_jwt":
             key_setting, fallback_algorithm = "SECRET", "HS256"
         else:
+            if method == "none":
+                params.pop("client_secret", None)  # no client authentication
             return params
         key = cast("str", self.setting(key_setting))
         if not key:
@@ -388,14 +388,12 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
 
     def auth_complete_params(self, state: str | None = None) -> dict[str, Any]:
         """Return the token request parameters, including client authentication."""
-        return self.replace_client_secret_with_client_assertion(
-            super().auth_complete_params(state)
-        )
+        return self.apply_client_authentication(super().auth_complete_params(state))
 
     def refresh_token_params(self, token: str, *args, **kwargs) -> dict[str, Any]:
         """Return the refresh request parameters, including client authentication."""
         try:
-            return self.replace_client_secret_with_client_assertion(
+            return self.apply_client_authentication(
                 super().refresh_token_params(token, *args, **kwargs)
             )
         except SocialAuthBaseException as error:

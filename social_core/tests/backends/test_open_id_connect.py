@@ -419,6 +419,33 @@ class BaseOpenIdConnectTest(
 
                 self.assertEqual(error.exception.parameter, "SECRET")
 
+    def test_public_client_never_sends_secret(self) -> None:
+        """With the none method a leftover secret is not sent on login or refresh."""
+        self.strategy.set_settings(
+            {
+                **self.extra_settings(),
+                "SOCIAL_AUTH_OIDC_SECRET": CLIENT_SECRET,
+                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": "none",
+            }
+        )
+        social = self.login_for_refresh()
+
+        self.refresh_social(social, self.refresh_response())
+
+        requests = [
+            call.request
+            for call in responses.calls
+            if call.request.url == "https://example.com/oidc/token"
+        ]
+        login, refresh = (parse_qs(request.body) for request in requests)
+        self.assertEqual(login["grant_type"], "authorization_code")
+        self.assertEqual(refresh["grant_type"], "refresh_token")
+        for request, body in zip(requests, (login, refresh), strict=True):
+            self.assertEqual(body["client_id"], "a-key")
+            self.assertNotIn("client_secret", body)
+            self.assertNotIn("client_assertion", body)
+            self.assertNotIn("Authorization", request.headers)
+
     def test_client_assertion_is_single_use(self) -> None:
         """Every assertion has its own jti, so the provider can reject replayed ones."""
         self.strategy.set_settings(
