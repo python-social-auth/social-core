@@ -264,7 +264,9 @@ class BaseOpenIdConnectTest(
 
         self.assert_pkce_enabled()
 
-    def assert_private_key_jwt_sent(self, grant_type: str) -> None:
+    def assert_private_key_jwt_sent(
+        self, grant_type: str, audience: str = "https://example.com"
+    ) -> None:
         request = next(
             call.request
             for call in responses.calls
@@ -287,11 +289,11 @@ class BaseOpenIdConnectTest(
                 load_pem_private_key(CLIENT_PRIVATE_KEY.encode(), None).public_key(),
             ),
             algorithms=["RS256"],
-            audience="https://example.com",
+            audience=audience,
         )
         self.assertEqual(claims["iss"], "a-key")
         self.assertEqual(claims["sub"], "a-key")
-        self.assertEqual(claims["aud"], "https://example.com")
+        self.assertEqual(claims["aud"], audience)
         self.assertEqual(claims["exp"] - claims["iat"], 300)
 
     def test_private_key_jwt_login(self) -> None:
@@ -324,6 +326,23 @@ class BaseOpenIdConnectTest(
 
         self.assert_private_key_jwt_sent("authorization_code")
         self.assert_pkce_enabled()
+
+    def test_private_key_jwt_login_with_custom_audience(self) -> None:
+        """A custom audience changes the assertion but not the ID token validation."""
+        self.strategy.set_settings(
+            {
+                **self.extra_settings(),
+                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": "private_key_jwt",
+                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_PRIVATE_KEY": CLIENT_PRIVATE_KEY,
+                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_AUDIENCE": "https://example.com/oidc/token",
+            }
+        )
+
+        self.do_login()
+
+        self.assert_private_key_jwt_sent(
+            "authorization_code", audience="https://example.com/oidc/token"
+        )
 
     def test_private_key_jwt_refresh(self) -> None:
         """Token refreshes use a signed assertion too, not the client secret."""

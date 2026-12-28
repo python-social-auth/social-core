@@ -330,7 +330,8 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
         claims = {
             "iss": client_id,  # issuer
             "sub": client_id,  # subject
-            "aud": self.id_token_issuer(),  # audience (identity provider)
+            "aud": self.setting("TOKEN_ENDPOINT_AUTH_AUDIENCE")
+            or self.id_token_issuer(),  # audience (identity provider)
             "jti": self.strategy.random_string(32),  # JWT ID
             "exp": now + self.CLIENT_ASSERTION_LIFETIME,  # expiration time
             "iat": now,  # issued at
