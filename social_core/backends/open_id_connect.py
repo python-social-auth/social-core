@@ -416,7 +416,12 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
 
     def auth_complete_params(self, state: str | None = None) -> dict[str, Any]:
         """Return the token request parameters, including client authentication."""
-        return self.apply_client_authentication(super().auth_complete_params(state))
+        params = super().auth_complete_params(state)
+        try:
+            return self.apply_client_authentication(params)
+        except SocialAuthBaseException as error:
+            error.stage = "token_exchange"
+            raise
 
     def refresh_token_params(self, token: str, *args, **kwargs) -> dict[str, Any]:
         """Return the refresh request parameters, including client authentication."""

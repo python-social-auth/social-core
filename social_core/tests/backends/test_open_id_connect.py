@@ -712,9 +712,11 @@ class BaseOpenIdConnectTest(
 
         with (
             patch.object(self.backend, "oidc_config", return_value={}),
-            assert_auth_error(self, AuthResponseError, "missing_claim"),
+            assert_auth_error(self, AuthResponseError, "missing_claim") as error,
         ):
             self.backend.auth_complete_params()
+
+        self.assertEqual(error.exception.stage, "token_exchange")
 
     def assert_refresh_rejected(self, body: str, code: str) -> None:
         social = self.login_for_refresh()
