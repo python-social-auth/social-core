@@ -86,7 +86,16 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
     SOCIAL_AUTH_OIDC_SECRET with:
 
     SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD = 'private_key_jwt'
-    SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_PRIVATE_KEY = '<RSA private key in PEM format>'
+    SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_PRIVATE_KEY = '<private key in PEM format>'
+
+    The other methods are 'client_secret_basic', 'client_secret_post',
+    'client_secret_jwt' (sends an HMAC made with the secret, not the secret) and
+    'none' (public clients). These settings are optional for the JWT methods:
+
+    SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_KEY_ID = '<key id>'
+    SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_AUDIENCE = '<audience>'  # default: the issuer
+    SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_SIGNING_ALG = 'ES256'  # default: RS256, or HS256 with the secret
+    SOCIAL_AUTH_OIDC_CLIENT_ASSERTION_LIFETIME = 300  # seconds
     """
 
     name = "oidc"
