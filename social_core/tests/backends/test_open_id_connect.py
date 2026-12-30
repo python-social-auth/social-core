@@ -497,6 +497,27 @@ class BaseOpenIdConnectTest(
 
                 self.assertEqual(error.exception.parameter, key_setting)
 
+    def test_unknown_client_authentication_method(self) -> None:
+        """A mistyped method stops the login instead of sending the client secret."""
+        self.strategy.set_settings(
+            {
+                **self.extra_settings(),
+                "SOCIAL_AUTH_OIDC_SECRET": CLIENT_SECRET,
+                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": "client-secret-jwt",
+            }
+        )
+
+        with assert_auth_error(
+            self, AuthConfigurationError, "invalid_setting"
+        ) as error:
+            self.do_login()
+
+        self.assertEqual(error.exception.parameter, "TOKEN_ENDPOINT_AUTH_METHOD")
+        self.assertNotIn(
+            "https://example.com/oidc/token",
+            [call.request.url for call in responses.calls],
+        )
+
     def test_client_assertion_is_single_use(self) -> None:
         """Every assertion has its own jti, so the provider can reject replayed ones."""
         self.strategy.set_settings(

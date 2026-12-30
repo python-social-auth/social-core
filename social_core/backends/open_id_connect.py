@@ -351,6 +351,10 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
                     )
             credentials = {}
         else:
+            if method and method not in ("client_secret_basic", "client_secret_post"):
+                raise AuthConfigurationError(
+                    self, parameter="TOKEN_ENDPOINT_AUTH_METHOD", code="invalid_setting"
+                )
             return params
         params.pop("client_secret", None)  # these methods never send the secret
         return {**params, **credentials}

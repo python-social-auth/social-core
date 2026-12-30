@@ -24,6 +24,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 - Reject a configured client secret or private key in OpenID Connect backends
   when `TOKEN_ENDPOINT_AUTH_METHOD` is `none`, instead of sending the secret.
+- Reject an unknown `TOKEN_ENDPOINT_AUTH_METHOD` in OpenID Connect backends,
+  instead of sending the client secret in the request body.
 - Honor the `OIDC_ENDPOINT` setting in the Fence backend, so
   `SOCIAL_AUTH_FENCE_OIDC_ENDPOINT` moves its authorization, token and
   discovery URLs. An empty endpoint now raises a missing-setting error.
