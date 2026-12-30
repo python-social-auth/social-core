@@ -139,10 +139,8 @@ class MediaWiki(BaseOAuth1[ResponseT_co]):
                 code="missing_claim",
                 stage="token_exchange",
             )
-        oauth_token_key = oauth_token_keys[0]
-        oauth_token_secret = oauth_token_secrets[0]
-        oauth_token_key = oauth_token_key.decode()
-        oauth_token_secret = oauth_token_secret.decode()
+        oauth_token_key = oauth_token_keys[0].decode()
+        oauth_token_secret = oauth_token_secrets[0].decode()
 
         return {
             "oauth_token": oauth_token_key,
