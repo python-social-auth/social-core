@@ -484,6 +484,7 @@ class BaseOpenIdConnectTest(
                 self.strategy.set_settings(
                     {
                         **self.extra_settings(),
+                        "SOCIAL_AUTH_OIDC_SECRET": None,
                         "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": "none",
                         "SOCIAL_AUTH_OIDC_USE_PKCE": True,
                         f"SOCIAL_AUTH_OIDC_{key_setting}": key,
