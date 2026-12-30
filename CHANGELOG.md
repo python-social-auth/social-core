@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Fixed
 
+- Preserve repeated and blank query parameters already present in a URL
+  when `url_add_parameters` adds new parameters, instead of keeping only
+  the first value of each parameter and dropping blank ones.
 - Honor the `OIDC_ENDPOINT` setting in the Fence backend, so
   `SOCIAL_AUTH_FENCE_OIDC_ENDPOINT` moves its authorization, token and
   discovery URLs. An empty endpoint now raises a missing-setting error.
