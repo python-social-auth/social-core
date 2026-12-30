@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   `TOKEN_ENDPOINT_AUTH_METHOD`; `private_key_jwt` also requires
   `TOKEN_ENDPOINT_AUTH_PRIVATE_KEY`. The key ID, audience, signing algorithm, and
   lifetime of the assertion are configurable.
+- Support public clients in OpenID Connect backends with
+  `TOKEN_ENDPOINT_AUTH_METHOD` set to `none`. This method now requires
+  `USE_PKCE`.
 
 ### Fixed
 

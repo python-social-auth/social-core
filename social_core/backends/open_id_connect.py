@@ -340,6 +340,10 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
             _, client_secret = self.get_key_and_secret()
             credentials = self.client_assertion_params("SECRET", client_secret, "HS256")
         elif method == "none":
+            if not self.setting("USE_PKCE", default=self.DEFAULT_USE_PKCE):
+                raise AuthConfigurationError(
+                    self, parameter="USE_PKCE", code="invalid_setting"
+                )
             for forbidden_setting in ("TOKEN_ENDPOINT_AUTH_PRIVATE_KEY", "SECRET"):
                 if self.setting(forbidden_setting):
                     raise AuthConfigurationError(

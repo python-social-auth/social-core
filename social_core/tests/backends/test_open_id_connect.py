@@ -427,6 +427,7 @@ class BaseOpenIdConnectTest(
                 "SOCIAL_AUTH_OIDC_SECRET": None,
                 "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": "none",
                 "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_PRIVATE_KEY": None,
+                "SOCIAL_AUTH_OIDC_USE_PKCE": True,
             }
         )
         social = self.login_for_refresh()
@@ -440,13 +441,38 @@ class BaseOpenIdConnectTest(
         ]
         login, refresh = (parse_qs(request.body) for request in requests)
         self.assertEqual(login["grant_type"], "authorization_code")
+        self.assertIn("code_verifier", login)
         self.assertEqual(refresh["grant_type"], "refresh_token")
         for request, body in zip(requests, (login, refresh), strict=True):
             self.assertEqual(body["client_id"], "a-key")
             self.assertNotIn("client_secret", body)
             self.assertNotIn("client_assertion", body)
             self.assertNotIn("Authorization", request.headers)
-        self.assertNotIn("client_secret", self.backend.auth_complete_params())
+        self.assertNotIn(
+            "client_secret", self.backend.refresh_token_params("refresh-token")
+        )
+
+    def test_public_client_without_pkce(self) -> None:
+        """The none method requires PKCE, so the login is stopped without it."""
+        self.strategy.set_settings(
+            {
+                **self.extra_settings(),
+                "SOCIAL_AUTH_OIDC_SECRET": None,
+                "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": "none",
+                "SOCIAL_AUTH_OIDC_USE_PKCE": False,
+            }
+        )
+
+        with assert_auth_error(
+            self, AuthConfigurationError, "invalid_setting"
+        ) as error:
+            self.do_login()
+
+        self.assertEqual(error.exception.parameter, "USE_PKCE")
+        self.assertNotIn(
+            "https://example.com/oidc/token",
+            [call.request.url for call in responses.calls],
+        )
 
     def test_public_client_with_configured_key(self) -> None:
         """The none method contradicts a configured key, so the login is stopped."""
@@ -459,6 +485,7 @@ class BaseOpenIdConnectTest(
                     {
                         **self.extra_settings(),
                         "SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD": "none",
+                        "SOCIAL_AUTH_OIDC_USE_PKCE": True,
                         f"SOCIAL_AUTH_OIDC_{key_setting}": key,
                     }
                 )
