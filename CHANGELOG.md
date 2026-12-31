@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Added
 
+- Add the AnyOAuth OAuth 2.0 backend (`anyoauth`) for Google, GitHub and
+  passwordless email sign-in using PKCE S256. Configure
+  `SOCIAL_AUTH_ANYOAUTH_KEY`, `SOCIAL_AUTH_ANYOAUTH_SECRET`, and optionally
+  `SOCIAL_AUTH_ANYOAUTH_BASE_URL` and `SOCIAL_AUTH_ANYOAUTH_PROVIDER`.
 - Identify OpenID Connect UserInfo subject mismatches with `claim="sub"` and
   `context["reason"]="userinfo_subject_mismatch"` on authentication errors.
 
