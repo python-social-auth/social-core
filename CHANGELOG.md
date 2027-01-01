@@ -30,6 +30,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Fixed
 
+- Cache falsy return values from the `cache` decorator for the full TTL and
+  use them as the fallback when a later refresh fails, instead of refetching
+  on every call.
 - Reject a configured client secret or private key in OpenID Connect backends
   when `TOKEN_ENDPOINT_AUTH_METHOD` is `none`, instead of sending the secret.
 - Reject an unknown `TOKEN_ENDPOINT_AUTH_METHOD` in OpenID Connect backends,
