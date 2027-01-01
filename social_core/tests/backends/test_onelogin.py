@@ -4,12 +4,16 @@ import json
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
+import jwt
 import responses
 
 from social_core.backends.onelogin import OneLoginOpenIdConnect
+from social_core.exceptions import AuthConfigurationError
+from social_core.tests.exception_helpers import assert_auth_error
 from social_core.utils import parse_qs
 
 from .open_id_connect import OpenIdConnectTest
+from .test_open_id_connect import CLIENT_PRIVATE_KEY, CLIENT_PUBLIC_KEY
 
 if TYPE_CHECKING:
     from requests import PreparedRequest
@@ -100,6 +104,82 @@ class OneLoginOpenIdConnectTest(OpenIdConnectTest[OneLoginOpenIdConnect]):
         _, token_request = self.auth_and_token_requests()
         self.assertTrue(token_request.headers["Authorization"].startswith("Basic "))
         self.assertNotIn("client_secret", parse_qs(token_request.body))
+
+    def login_and_refresh_bodies(self) -> list[dict[str, str]]:
+        self.refresh_social(self.login_for_refresh(), self.refresh_response())
+        requests = [
+            call.request
+            for call in responses.calls
+            if call.request.url == f"{self.issuer}/token"
+        ]
+        for request in requests:
+            self.assertNotIn("Authorization", request.headers)
+        bodies = [parse_qs(request.body) for request in requests]
+        self.assertEqual(
+            [body["grant_type"] for body in bodies],
+            ["authorization_code", "refresh_token"],
+        )
+        return bodies
+
+    def test_private_key_jwt_override(self) -> None:
+        """The setting replaces the client_secret_post default of the backend."""
+        self.strategy.set_settings(
+            {
+                "SOCIAL_AUTH_ONELOGIN_TOKEN_ENDPOINT_AUTH_METHOD": "private_key_jwt",
+                "SOCIAL_AUTH_ONELOGIN_TOKEN_ENDPOINT_AUTH_PRIVATE_KEY": CLIENT_PRIVATE_KEY,
+            }
+        )
+
+        for body in self.login_and_refresh_bodies():
+            self.assertNotIn("client_secret", body)
+            claims = jwt.decode(
+                body["client_assertion"],
+                CLIENT_PUBLIC_KEY,
+                algorithms=["RS256"],
+                audience=self.issuer,
+            )
+            self.assertEqual(claims["iss"], self.client_key)
+            self.assertEqual(claims["sub"], self.client_key)
+
+    def test_public_client_uses_default_pkce(self) -> None:
+        """The none method needs no USE_PKCE setting, as the backend enables PKCE."""
+        self.strategy.set_settings(
+            {
+                "SOCIAL_AUTH_ONELOGIN_SECRET": None,
+                "SOCIAL_AUTH_ONELOGIN_TOKEN_ENDPOINT_AUTH_METHOD": "none",
+            }
+        )
+
+        login, refresh = self.login_and_refresh_bodies()
+
+        self.assertIn("code_verifier", login)
+        for body in (login, refresh):
+            self.assertEqual(body["client_id"], self.client_key)
+            self.assertNotIn("client_secret", body)
+            self.assertNotIn("client_assertion", body)
+
+    def test_incomplete_client_authentication(self) -> None:
+        """Incomplete settings stop the login before the token request."""
+        for method, code, parameter in (
+            ("none", "invalid_setting", "USE_PKCE"),
+            ("private_key_jwt", "missing_setting", "TOKEN_ENDPOINT_AUTH_PRIVATE_KEY"),
+        ):
+            with self.subTest(method):
+                self.strategy.set_settings(
+                    {
+                        "SOCIAL_AUTH_ONELOGIN_TOKEN_ENDPOINT_AUTH_METHOD": method,
+                        "SOCIAL_AUTH_ONELOGIN_USE_PKCE": False,
+                    }
+                )
+
+                with assert_auth_error(self, AuthConfigurationError, code) as error:
+                    self.do_login()
+
+                self.assertEqual(error.exception.parameter, parameter)
+                self.assertNotIn(
+                    f"{self.issuer}/token",
+                    [call.request.url for call in responses.calls],
+                )
 
     def test_endpoint_with_trailing_slash(self) -> None:
         self.strategy.set_settings(

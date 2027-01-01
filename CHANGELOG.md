@@ -19,9 +19,21 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 - Identify OpenID Connect UserInfo subject mismatches with `claim="sub"` and
   `context["reason"]="userinfo_subject_mismatch"` on authentication errors.
+- Support `private_key_jwt` and `client_secret_jwt` client authentication for
+  logins and token refreshes in OpenID Connect backends. Select the method with
+  `TOKEN_ENDPOINT_AUTH_METHOD`; `private_key_jwt` also requires
+  `TOKEN_ENDPOINT_AUTH_PRIVATE_KEY`. The key ID, audience, signing algorithm, and
+  lifetime of the assertion are configurable.
+- Support public clients in OpenID Connect backends with
+  `TOKEN_ENDPOINT_AUTH_METHOD` set to `none`. This method now requires
+  `USE_PKCE`.
 
 ### Fixed
 
+- Reject a configured client secret or private key in OpenID Connect backends
+  when `TOKEN_ENDPOINT_AUTH_METHOD` is `none`, instead of sending the secret.
+- Reject an unknown `TOKEN_ENDPOINT_AUTH_METHOD` in OpenID Connect backends,
+  instead of sending the client secret in the request body.
 - Honor the `OIDC_ENDPOINT` setting in the Fence backend, so
   `SOCIAL_AUTH_FENCE_OIDC_ENDPOINT` moves its authorization, token and
   discovery URLs. An empty endpoint now raises a missing-setting error.
