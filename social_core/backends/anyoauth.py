@@ -51,8 +51,14 @@ class AnyOAuth(BaseOAuth2PKCE[ResponseT_co]):
             )
         base_url = base_url.strip().rstrip("/")
         parsed = urlsplit(base_url)
+        hostname = (parsed.hostname or "").lower()
+        local_http = parsed.scheme == "http" and hostname in {
+            "localhost",
+            "127.0.0.1",
+            "::1",
+        }
         if (
-            parsed.scheme not in {"http", "https"}
+            (parsed.scheme != "https" and not local_http)
             or not parsed.netloc
             or parsed.query
             or parsed.fragment

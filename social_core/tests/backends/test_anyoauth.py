@@ -155,6 +155,19 @@ class AnyOAuthTest(OAuth2PkceS256Test, BaseAuthUrlTestMixin):
             == "https://auth.example.test/v1/profile"
         )
 
+    def test_local_http_base_url_allowed(self) -> None:
+        for base_url in (
+            "http://localhost:8787",
+            "http://127.0.0.1:8787/",
+            "http://[::1]:8787",
+        ):
+            with self.subTest(base_url=base_url):
+                self.strategy.set_settings({"SOCIAL_AUTH_ANYOAUTH_BASE_URL": base_url})
+                self.assertEqual(
+                    self.backend.authorization_url(),
+                    f"{base_url.rstrip('/')}/authorize",
+                )
+
     def test_invalid_provider_setting_rejected(self) -> None:
         for provider in ("facebook", "", "   ", None, 123):
             with (
@@ -172,6 +185,7 @@ class AnyOAuthTest(OAuth2PkceS256Test, BaseAuthUrlTestMixin):
             ("", "missing_setting"),
             ("   ", "missing_setting"),
             ("api.anyoauth.com", "invalid_setting"),
+            ("http://api.anyoauth.com", "invalid_setting"),
             ("ftp://api.anyoauth.com", "invalid_setting"),
             ("https://api.anyoauth.com?tenant=1", "invalid_setting"),
             ("https://api.anyoauth.com#fragment", "invalid_setting"),
