@@ -26,6 +26,7 @@ from .oauth import BaseAuthUrlTestMixin, OAuth2Test
 APP_ID = "12345"
 APP_SECRET = "a-secret-key"
 VIEWER_ID = "424242"
+API_URL = "https://api.vk.ru/api.php"
 
 
 class VKontakteOpenAPITest(BaseBackendTest):
@@ -562,6 +563,33 @@ class VKAppOAuth2Test(BaseBackendTest):
             ),
         )
         self.assertEqual(user.social[0].uid, VIEWER_ID)
+
+    def test_iframe_membership_checked_server_side(self) -> None:
+        self.strategy.set_settings({f"SOCIAL_AUTH_{self.name}_USERMODE": 1})
+        self.strategy.set_request_data(self.signed_request_data(), self.backend)
+        responses.add(responses.GET, "https://api.vk.ru/api.php", json={"response": 1})
+        self.add_user_response()
+        user = self.backend.complete()
+        params = get_querystring(cast("str", responses.calls[0].request.url))
+        self.assertEqual(params.get("method"), "isAppUser")
+        self.assertEqual(params.get("user_id"), VIEWER_ID)
+        self.assertEqual(user.social[0].uid, VIEWER_ID)
+
+    def test_iframe_membership_refuses_a_non_member(self) -> None:
+        self.strategy.set_settings({f"SOCIAL_AUTH_{self.name}_USERMODE": 1})
+        for api_result in ({"response": 0}, {}):
+            with self.subTest(api_result=api_result):
+                data = {**self.signed_request_data(), "is_app_user": "1"}
+                self.strategy.set_request_data(data, self.backend)
+                responses.add(responses.GET, API_URL, json=api_result)
+                self.assertIsNone(self.backend.complete())
+                self.assertEqual(User.cache, {})
+
+    def test_unknown_usermode_is_refused(self) -> None:
+        self.strategy.set_settings({f"SOCIAL_AUTH_{self.name}_USERMODE": 3})
+        self.strategy.set_request_data(self.signed_request_data(), self.backend)
+        self.assertIsNone(self.backend.complete())
+        self.assertEqual(len(responses.calls), 0)
 
     def test_membership_rejected(self) -> None:
         self.strategy.set_settings({f"SOCIAL_AUTH_{self.name}_USERMODE": 2})
