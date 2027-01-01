@@ -63,7 +63,7 @@ class CacheTest(unittest.TestCase):
         self.assertIsNot(owner.fetch("first", variant="b"), refreshed)
 
     def test_falsy_values_are_cached_and_used_as_fallback(self) -> None:
-        value: None | int | bool | list | dict
+        value: int | bool | list | dict | None
         for value in ({}, [], 0, False, None):
             with self.subTest(value=value):
                 fetch = Mock(return_value=value)
