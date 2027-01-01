@@ -62,6 +62,22 @@ class CacheTest(unittest.TestCase):
         Owner.fetch.invalidate()
         self.assertIsNot(owner.fetch("first", variant="b"), refreshed)
 
+    def test_falsy_values_are_cached_and_used_as_fallback(self) -> None:
+        for value in ({}, [], 0, False, None):
+            with self.subTest(value=value):
+                fetch = Mock(return_value=value)
+                cached = cache(ttl=86400)(fetch)
+                owner = object()
+                with patch("social_core.utils._time", return_value=1000):
+                    self.assertIs(cached(owner, "first"), value)
+                    self.assertIs(cached(owner, "first"), value)
+                fetch.assert_called_once_with(owner, "first")
+
+                fetch.side_effect = RuntimeError("fetch failed")
+                with patch("social_core.utils._time", return_value=1000 + 86401):
+                    self.assertIs(cached(owner, "first"), value)
+                self.assertEqual(fetch.call_count, 2)
+
     def test_invalidate_one_entry_preserves_other_arguments_and_classes(self) -> None:
         fetch = Mock(side_effect=lambda *_args, **_kwargs: object())
         cached = cache(ttl=86400)(fetch)
