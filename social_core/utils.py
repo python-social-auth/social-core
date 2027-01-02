@@ -989,22 +989,23 @@ class cache:
             **kwargs: _CacheParams.kwargs,
         ) -> _CacheResult_co:
             now = _time()
-            last_updated = None
-            cached_value = None
             cache_key = (this.__class__, args, tuple(sorted(kwargs.items())))
-            if cache_key in self.cache:
-                last_updated, cached_value = self.cache[cache_key]
+            has_cached_value = cache_key in self.cache
+            last_updated, cached_value = self.cache.get(cache_key, (None, None))
 
-            # ignoring this type issue is safe; if cached_value is returned, last_updated
-            # is also set, but the type checker doesn't know it.
-            if not cached_value or not last_updated or now - last_updated > self.ttl:
+            if (
+                not has_cached_value
+                or last_updated is None
+                or now - last_updated > self.ttl
+            ):
                 try:
                     cached_value = fn(this, *args, **kwargs)
                     self.cache[cache_key] = (now, cached_value)
                 # pylint: disable-next=broad-exception-caught
                 except Exception:
-                    # Use previously cached value when call fails, if available
-                    if not cached_value:
+                    # Use previously cached value when call fails, if available.
+                    # Falsy values are valid cached values too.
+                    if not has_cached_value:
                         raise
             return cached_value
 
