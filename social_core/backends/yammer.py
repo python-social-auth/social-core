@@ -4,6 +4,7 @@ Yammer OAuth2 production and staging backends, docs at:
 """
 
 from social_core.backends.base import ResponseT_co
+from social_core.exceptions import AuthResponseError
 
 from .oauth import BaseOAuth2
 
@@ -26,12 +27,38 @@ class YammerOAuth2(BaseOAuth2[ResponseT_co]):
             response.get("user"), details, response.get("access_token")
         )
 
+    def get_contact_email(self, user) -> str:
+        """Return the first usable address in a Yammer profile"""
+        contact = user.get("contact") if isinstance(user, dict) else None
+        addresses = (
+            contact.get("email_addresses") if isinstance(contact, dict) else None
+        )
+        if not isinstance(addresses, list):
+            raise AuthResponseError(
+                self,
+                code="missing_claim",
+                claim="contact.email_addresses",
+                stage="user_info",
+            )
+        # A guest or fake-email account can carry an empty address list.
+        for entry in addresses:
+            if isinstance(entry, dict):
+                address = entry.get("address")
+                if isinstance(address, str) and address.strip():
+                    return address.strip()
+        raise AuthResponseError(
+            self,
+            code="missing_claim",
+            claim="contact.email_addresses.address",
+            stage="user_info",
+        )
+
     def get_user_details(self, response):
         username = response["user"]["name"]
         fullname = response["user"]["full_name"]
         first_name = response["user"]["first_name"]
         last_name = response["user"]["last_name"]
-        email = response["user"]["contact"]["email_addresses"][0]["address"]
+        email = self.get_contact_email(response["user"])
         mugshot_url = response["user"]["mugshot_url"]
         return {
             "username": username,
