@@ -19,6 +19,7 @@ from typing import (
     Generic,
     ParamSpec,
     Protocol,
+    Mapping,
     TypeVar,
     cast,
     overload,
@@ -128,7 +129,7 @@ def url_add_parameters(
     """Adds parameters to URL, parameter will be repeated if already present"""
     if params:
         fragments = list(urlparse(url))
-        value: dict[str, str | list[str]] = battery_parse_qs(
+        value: Mapping[str, str | list[str]] = battery_parse_qs(
             fragments[4], keep_blank_values=True
         )
         value.update(params)
