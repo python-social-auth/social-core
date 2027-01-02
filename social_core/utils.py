@@ -45,7 +45,7 @@ from .exceptions import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Collection, Mapping
+    from collections.abc import Callable, Collection
 
     from .backends.base import BaseAuth
     from .storage import PartialMixin, UserProtocol
@@ -128,9 +128,10 @@ def url_add_parameters(
     """Adds parameters to URL, parameter will be repeated if already present"""
     if params:
         fragments = list(urlparse(url))
-        value = cast("dict[str, str | list[str]]", battery_parse_qs(
-            fragments[4], keep_blank_values=True
-        ))
+        value = cast(
+            "dict[str, str | list[str]]",
+            battery_parse_qs(fragments[4], keep_blank_values=True),
+        )
         value.update(params)
         # Leave the permitted query characters unescaped instead of unquoting
         # the encoded query, which would turn delimiters inside of the values
