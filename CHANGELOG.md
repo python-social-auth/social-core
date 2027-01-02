@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Added
 
+- Support class-based pipeline steps via `BasePipelineStep` and
+  `PipelineStepProtocol` in `social_core.pipeline.base`, with
+  `run_authenticate()` and `run_disconnect()` entrypoints and `@partial` /
+  `@partial_step` method decorator support.
 - Add the AnyOAuth OAuth 2.0 backend (`anyoauth`) for Google, GitHub and
   passwordless email sign-in using PKCE S256. Configure
   `SOCIAL_AUTH_ANYOAUTH_KEY`, `SOCIAL_AUTH_ANYOAUTH_SECRET`, and optionally

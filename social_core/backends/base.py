@@ -27,6 +27,7 @@ from social_core.exceptions import (
     SocialAuthBaseException,
 )
 from social_core.identifiers import UNVERIFIED_LEGACY_TRANSITIONS
+from social_core.pipeline.base import BasePipelineStep
 from social_core.registry import REGISTRY
 from social_core.response_types import HttpResponseProtocol as _HttpResponseProtocol
 from social_core.utils import (
@@ -467,10 +468,19 @@ class BaseAuth(Generic[ResponseT_co]):
 
         for idx, name in enumerate(pipeline[pipeline_index:]):
             out["pipeline_index"] = pipeline_index + idx
-            func = module_member(name)
-            result = func(*args, **out) or {}
+            step = module_member(name)
+            # Require explicit BasePipelineStep inheritance so existing callable
+            # classes that happen to define helper methods still run via __call__.
+            if inspect.isclass(step) and issubclass(step, BasePipelineStep):
+                step_obj = step(*args, **out)
+                if self.pipeline_type == "disconnect":
+                    result = step_obj.run_disconnect() or {}
+                else:
+                    result = step_obj.run_authenticate() or {}
+            else:
+                result = step(*args, **out) or {}
             if not isinstance(result, dict):
-                return result
+                return cast("ResponseT_co", result)
             out.update(result)
         return out
 
