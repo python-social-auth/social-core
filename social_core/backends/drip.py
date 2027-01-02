@@ -6,6 +6,7 @@ Drip OAuth2 association backend, docs at:
 from typing import Any
 
 from social_core.backends.base import ResponseT_co
+from social_core.exceptions import AuthResponseError
 
 from .oauth import BaseOAuth2
 
@@ -25,10 +26,21 @@ class DripOAuth(BaseOAuth2[ResponseT_co]):
         return self.get_user_id_from_sources(user, details, id_key=id_key)
 
     def get_user_details(self, response):
+        users = response.get("users")
+        user = users[0] if users else None
+        if not isinstance(user, dict):
+            raise AuthResponseError(
+                self, claim="users", code="missing_claim", stage="pipeline"
+            )
+        email = user.get("email")
+        if not isinstance(email, str) or not email:
+            raise AuthResponseError(
+                self, claim="email", code="missing_claim", stage="pipeline"
+            )
         return {
-            "email": response["users"][0]["email"],
-            "fullname": response["users"][0]["name"],
-            "username": response["users"][0]["email"],
+            "email": email,
+            "fullname": user.get("name"),
+            "username": email,
         }
 
     def user_data(self, access_token: str, *args, **kwargs) -> dict[str, Any] | None:
