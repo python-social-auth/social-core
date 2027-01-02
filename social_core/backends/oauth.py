@@ -4,6 +4,7 @@ import base64
 import hashlib
 from time import time as _time
 from typing import TYPE_CHECKING, Any, Literal, cast
+from urllib.parse import quote_plus
 
 from oauthlib.oauth1 import SIGNATURE_TYPE_AUTH_HEADER
 from requests_oauthlib import OAuth1
@@ -625,9 +626,14 @@ class BaseOAuth2(OAuthAuth[ResponseT_co]):
             )
         return params
 
-    def auth_complete_credentials(self):
+    def _basic_auth_credentials(self) -> tuple[str, str]:
+        """Form-encode each credential before joining them (RFC 6749 §2.3.1)."""
+        key, secret = self.get_key_and_secret()
+        return quote_plus(key), quote_plus(secret)
+
+    def auth_complete_credentials(self) -> tuple[str, str] | None:
         if self.use_basic_auth():
-            return self.get_key_and_secret()
+            return self._basic_auth_credentials()
         return None
 
     def auth_headers(self) -> Mapping[str, str | bytes]:
