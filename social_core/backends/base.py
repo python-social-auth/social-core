@@ -1022,13 +1022,16 @@ class BaseAuth(Generic[ResponseT_co]):
         """
         return cast("str", self.setting("KEY")), cast("str", self.setting("SECRET"))
 
+    def _basic_auth_credentials(self) -> tuple[str, str]:
+        return self.get_key_and_secret()
+
     def get_key_and_secret_basic_auth(self) -> bytes:
         """Generate HTTP Basic Authentication header value from KEY and SECRET.
 
         Returns:
             Basic authentication value in the format b"Basic <base64-encoded-credentials>"
         """
-        key, secret = self.get_key_and_secret()
+        key, secret = self._basic_auth_credentials()
         credentials = f"{key}:{secret}".encode()
         encoded = base64.b64encode(credentials)
         return b"Basic " + encoded

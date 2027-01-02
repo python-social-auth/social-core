@@ -1,4 +1,5 @@
 import json
+from typing import cast
 from unittest.mock import patch
 
 from social_core.exceptions import AuthResponseError
@@ -142,3 +143,50 @@ class YammerOAuth2Test(OAuth2Test, BaseAuthUrlTestMixin):
         )
         with self.assertRaises(AuthResponseError):
             self.backend.get_access_token({"access_token": None})
+
+    def user_data_with_addresses(self, addresses) -> dict:
+        data = json.loads(cast("str", self.access_token_body))
+        data["user"]["contact"]["email_addresses"] = addresses
+        return data
+
+    def test_login_without_a_contact_email_address(self) -> None:
+        data = self.user_data_with_addresses([])
+        with (
+            patch.object(self.backend, "user_data", return_value=data),
+            self.assertRaises(AuthResponseError) as caught,
+        ):
+            self.do_login()
+
+        self.assertEqual(caught.exception.code, "missing_claim")
+        self.assertEqual(caught.exception.claim, "contact.email_addresses.address")
+        self.assertEqual(caught.exception.stage, "user_info")
+
+    def test_login_without_a_contact_section(self) -> None:
+        data = json.loads(cast("str", self.access_token_body))
+        del data["user"]["contact"]
+        with (
+            patch.object(self.backend, "user_data", return_value=data),
+            self.assertRaises(AuthResponseError) as caught,
+        ):
+            self.do_login()
+
+        self.assertEqual(caught.exception.code, "missing_claim")
+        self.assertEqual(caught.exception.claim, "contact.email_addresses")
+        self.assertEqual(caught.exception.stage, "user_info")
+
+    def test_login_skips_an_address_entry_without_a_value(self) -> None:
+        data = self.user_data_with_addresses(
+            ["not-an-entry", {"address": "   "}, {"address": "foo@bar.com"}]
+        )
+        with patch.object(self.backend, "user_data", return_value=data):
+            user = self.do_login()
+
+        self.assertEqual(user.email, "foo@bar.com")
+
+    def test_contact_email_requires_a_profile_mapping(self) -> None:
+        with self.assertRaises(AuthResponseError) as caught:
+            self.backend.get_contact_email(None)
+
+        self.assertEqual(caught.exception.code, "missing_claim")
+        self.assertEqual(caught.exception.claim, "contact.email_addresses")
+        self.assertEqual(caught.exception.stage, "user_info")

@@ -62,6 +62,23 @@ class CacheTest(unittest.TestCase):
         Owner.fetch.invalidate()
         self.assertIsNot(owner.fetch("first", variant="b"), refreshed)
 
+    def test_falsy_values_are_cached_and_used_as_fallback(self) -> None:
+        value: int | bool | list | dict | None
+        for value in ({}, [], 0, False, None):
+            with self.subTest(value=value):
+                fetch = Mock(return_value=value)
+                cached = cache(ttl=86400)(fetch)
+                owner = object()
+                with patch("social_core.utils._time", return_value=1000):
+                    self.assertIs(cached(owner, "first"), value)
+                    self.assertIs(cached(owner, "first"), value)
+                fetch.assert_called_once_with(owner, "first")
+
+                fetch.side_effect = RuntimeError("fetch failed")
+                with patch("social_core.utils._time", return_value=1000 + 86401):
+                    self.assertIs(cached(owner, "first"), value)
+                self.assertEqual(fetch.call_count, 2)
+
     def test_invalidate_one_entry_preserves_other_arguments_and_classes(self) -> None:
         fetch = Mock(side_effect=lambda *_args, **_kwargs: object())
         cached = cache(ttl=86400)(fetch)
@@ -407,6 +424,15 @@ class UrlAddParametersTest(unittest.TestCase):
         self.assertEqual(
             url_add_parameters(self.url, {"redirect_uri": "https://myapp.com/a b"}),
             f"{self.url}&redirect_uri=https%3A%2F%2Fmyapp.com%2Fa+b",
+        )
+
+    def test_repeated_and_blank_parameters_are_preserved(self) -> None:
+        self.assertEqual(
+            url_add_parameters(
+                "https://provider.example/authorize?tag=a&tag=b&empty=",
+                {"page": "2"},
+            ),
+            "https://provider.example/authorize?tag=a&tag=b&empty=&page=2",
         )
 
     def test_unquoted_query(self) -> None:

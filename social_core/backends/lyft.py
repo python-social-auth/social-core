@@ -46,8 +46,8 @@ class LyftOAuth2(BaseOAuth2[ResponseT_co]):
         _client_id, _client_secret = self.get_key_and_secret()
         return {"grant_type": "authorization_code", "code": self.data["code"]}
 
-    def auth_complete_credentials(self):
-        return self.get_key_and_secret()
+    def auth_complete_credentials(self) -> tuple[str, str]:
+        return self._basic_auth_credentials()
 
     def refresh_token_params(self, token: str, *args, **kwargs) -> dict[str, str]:
         return {"refresh_token": token, "grant_type": "refresh_token"}
