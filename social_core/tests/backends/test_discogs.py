@@ -3,6 +3,8 @@ from urllib.parse import urlencode
 
 import responses
 
+from social_core.exceptions import AuthResponseError
+
 from .oauth import OAuth1AuthUrlTestMixin, OAuth1Test
 
 
@@ -92,3 +94,26 @@ class DiscsogsOAuth1Test(OAuth1Test, OAuth1AuthUrlTestMixin):
     def test_partial_pipeline(self) -> None:
         self._mock()
         self.do_partial_pipeline()
+
+
+class DiscogsProfileShapeTest(DiscsogsOAuth1Test):
+    """A Discogs user resource without its optional fields still loads."""
+
+    def test_user_without_a_profile_keeps_an_empty_profile(self):
+        details = self.backend.get_user_details({"id": 1, "username": "someone"})
+        self.assertEqual(details["profile"], "")
+        self.assertEqual(details["name"], "")
+        self.assertEqual(details["username"], "someone")
+
+    def test_user_without_a_name_keeps_an_empty_name(self):
+        details = self.backend.get_user_details(
+            {"id": 1, "username": "someone", "profile": "collector"}
+        )
+        self.assertEqual(details["name"], "")
+        self.assertEqual(details["profile"], "collector")
+
+    def test_user_that_is_not_a_mapping_raises_response_error(self):
+        with self.assertRaises(AuthResponseError) as ctx:
+            self.backend.get_user_details(None)
+        self.assertEqual(ctx.exception.claim, "user")
+        self.assertEqual(ctx.exception.code, "missing_claim")
