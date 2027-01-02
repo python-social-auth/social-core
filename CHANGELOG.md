@@ -25,6 +25,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   development (`localhost`, `127.0.0.1`, `::1`).
 - Identify OpenID Connect UserInfo subject mismatches with `claim="sub"` and
   `context["reason"]="userinfo_subject_mismatch"` on authentication errors.
+- `microsoft-graph` supports PKCE (RFC 7636) through the shared PKCE
+  implementation. Set `SOCIAL_AUTH_MICROSOFT_GRAPH_USE_PKCE` to `True` to send a
+  `code_challenge` at authorization and the matching `code_verifier` at code
+  exchange, so an intercepted authorization code cannot be redeemed without the
+  verifier. `PKCE_CODE_CHALLENGE_METHOD` selects `S256` (default) or `plain`.
+  PKCE is off by default, so existing deployments are unchanged.
 - Support `private_key_jwt` and `client_secret_jwt` client authentication for
   logins and token refreshes in OpenID Connect backends. Select the method with
   `TOKEN_ENDPOINT_AUTH_METHOD`; `private_key_jwt` also requires

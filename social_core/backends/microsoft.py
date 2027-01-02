@@ -7,10 +7,10 @@ from typing import Any
 from social_core.backends.base import ResponseT_co
 from social_core.exceptions import AuthResponseError
 
-from .oauth import BaseOAuth2
+from .oauth import BaseOAuth2PKCE
 
 
-class MicrosoftOAuth2(BaseOAuth2[ResponseT_co]):
+class MicrosoftOAuth2(BaseOAuth2PKCE[ResponseT_co]):
     name = "microsoft-graph"
     title = "Microsoft"
     icon = "microsoft.svg"
@@ -21,6 +21,9 @@ class MicrosoftOAuth2(BaseOAuth2[ResponseT_co]):
 
     REDIRECT_STATE = False
     DEFAULT_SCOPE = ["User.Read"]
+    # PKCE (RFC 7636) is opt-in: set SOCIAL_AUTH_MICROSOFT_GRAPH_USE_PKCE to True
+    # to send a code challenge and the matching verifier.
+    DEFAULT_USE_PKCE = False
     EXTRA_DATA = [
         ("refresh_token", "refresh_token", True),
         ("expires_in", "expires_in"),
