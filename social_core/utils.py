@@ -19,7 +19,6 @@ from typing import (
     Generic,
     ParamSpec,
     Protocol,
-    Mapping,
     TypeVar,
     cast,
     overload,
@@ -46,7 +45,7 @@ from .exceptions import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Collection
+    from collections.abc import Callable, Collection, Mapping
 
     from .backends.base import BaseAuth
     from .storage import PartialMixin, UserProtocol
