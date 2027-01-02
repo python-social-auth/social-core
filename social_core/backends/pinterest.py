@@ -6,6 +6,7 @@ Pinterest OAuth2 backend, docs at:
 from typing import Any
 
 from social_core.backends.base import ResponseT_co
+from social_core.exceptions import AuthResponseError
 
 from .oauth import BaseOAuth2
 
@@ -23,20 +24,30 @@ class PinterestOAuth2(BaseOAuth2[ResponseT_co]):
             "https://api.pinterest.com/v1/me/", params={"access_token": access_token}
         )
 
-        if "data" in response:
-            username = response["data"]["url"].strip("/").split("/")[-1]
+        if isinstance(response, dict) and "data" in response:
+            data = response["data"]
+            if not isinstance(data, dict):
+                raise AuthResponseError(
+                    self, claim="data", code="missing_claim", stage="user_info"
+                )
+            url = data.get("url") or ""
+            username = url.strip("/").split("/")[-1] if url else ""
             response = {
-                "user_id": response["data"]["id"],
-                "first_name": response["data"]["first_name"],
-                "last_name": response["data"]["last_name"],
+                "user_id": data.get("id"),
+                "first_name": data.get("first_name") or "",
+                "last_name": data.get("last_name") or "",
                 "username": username,
             }
         return response
 
     def get_user_details(self, response):
+        if not isinstance(response, dict):
+            raise AuthResponseError(
+                self, claim="user", code="missing_claim", stage="pipeline"
+            )
         fullname = None
-        first_name = response["first_name"]
-        last_name = response["last_name"]
+        first_name = response.get("first_name") or ""
+        last_name = response.get("last_name") or ""
 
         return {
             "username": response.get("username"),
