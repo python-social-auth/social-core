@@ -56,7 +56,7 @@ class JustGivingOAuth2(BaseOAuth2[ResponseT_co]):
         state = self.validate_state()
         self.process_error(self.data)
 
-        key, secret = self.get_key_and_secret()
+        key, secret = self._basic_auth_credentials()
         response = self.request_access_token(
             self.access_token_url(),
             data=self.auth_complete_params(state),

@@ -64,6 +64,8 @@ class AzureADOAuth2Test(OAuth2Test, BaseAuthUrlTestMixin, AzureOAuth2TestMixin):
     ISSUER_TEMPLATE = "https://sts.windows.net/{tenantid}/"
     KEY_ISSUER = ISSUER_TEMPLATE
     TENANT_ID = "727406ac-7068-48fa-92b9-c2d67211bc50"
+    LOGIN_SUB = "qU8xks9mHqnV6Q34zh7SAZocih9EzrrI9mpVXOiBVA8"
+    LOGIN_OID = "7f8e1969-8b81-438c-8d4e-ad6f562b28bb"
     OTHER_TENANT_ID = "00000000-0000-0000-0000-000000000000"
     TOKEN_VERSION = "1.0"
 
@@ -167,6 +169,55 @@ class AzureADOAuth2Test(OAuth2Test, BaseAuthUrlTestMixin, AzureOAuth2TestMixin):
     def test_refresh_token(self) -> None:
         _user, social = self.do_refresh_token()
         self.assertEqual(social.extra_data["access_token"], "foobar-new-token")
+
+    def _refresh_body(self, **extra) -> None:
+        body = {
+            "access_token": "foobar-new-token",
+            "token_type": "bearer",
+            "expires_in": self.EXPIRES_IN,
+            "refresh_token": "foobar-new-refresh-token",
+        }
+        body.update(extra)
+        self.refresh_token_body = json.dumps(body)
+
+    def test_refresh_keeps_identity_validated_at_sign_in(self) -> None:
+        _user, social = self.do_refresh_token()
+        self.assertEqual(social.extra_data["sub"], self.LOGIN_SUB)
+        self.assertEqual(social.extra_data["oid"], self.LOGIN_OID)
+        self.assertEqual(social.extra_data["tid"], self.TENANT_ID)
+
+    def test_refresh_accepts_matching_identity_token(self) -> None:
+        id_token = self.build_id_token()
+        self._refresh_body(id_token=id_token)
+        _user, social = self.do_refresh_token()
+        self.assertEqual(social.extra_data["sub"], self.LOGIN_SUB)
+        self.assertEqual(social.extra_data["id_token"], id_token)
+
+    def test_refresh_rejects_changed_identity(self) -> None:
+        self._refresh_body(id_token=self.build_id_token(sub="attacker-subject"))
+        with self.assertRaises(AuthResponseError) as caught:
+            self.do_refresh_token()
+        self.assertEqual(caught.exception.code, "invalid_claim")
+        self.assertEqual(caught.exception.claim, "sub")
+        self.assertEqual(caught.exception.stage, "refresh")
+
+    def test_refresh_rejects_unverifiable_identity_token(self) -> None:
+        id_token = self.tamper_id_token(self.build_id_token(), sub="attacker-subject")
+        self._refresh_body(id_token=id_token)
+        with self.assertRaises(AuthResponseError) as caught:
+            self.do_refresh_token()
+        self.assertEqual(caught.exception.stage, "refresh")
+
+    def test_refresh_ignores_unverified_identity_claims(self) -> None:
+        self._refresh_body(
+            sub="attacker-subject",
+            oid="00000000-0000-0000-0000-000000000001",
+            tid=self.OTHER_TENANT_ID,
+        )
+        _user, social = self.do_refresh_token()
+        self.assertEqual(social.extra_data["sub"], self.LOGIN_SUB)
+        self.assertEqual(social.extra_data["oid"], self.LOGIN_OID)
+        self.assertEqual(social.extra_data["tid"], self.TENANT_ID)
 
     def test_login_rejects_invalid_id_token_signature(self) -> None:
         id_token = self.build_id_token()
@@ -685,6 +736,26 @@ class AzureADOAuth2MissingCredentialsTest(AzureADOAuth2Test):
     def test_login_with_authority_override(self) -> None:
         with self.assertRaises(AuthConfigurationError):
             super().test_login_with_authority_override()
+
+    def test_refresh_keeps_identity_validated_at_sign_in(self) -> None:
+        with self.assertRaises(AuthConfigurationError):
+            super().test_refresh_keeps_identity_validated_at_sign_in()
+
+    def test_refresh_accepts_matching_identity_token(self) -> None:
+        with self.assertRaises(AuthConfigurationError):
+            super().test_refresh_accepts_matching_identity_token()
+
+    def test_refresh_rejects_changed_identity(self) -> None:
+        with self.assertRaises(AuthConfigurationError):
+            super().test_refresh_rejects_changed_identity()
+
+    def test_refresh_rejects_unverifiable_identity_token(self) -> None:
+        with self.assertRaises(AuthConfigurationError):
+            super().test_refresh_rejects_unverifiable_identity_token()
+
+    def test_refresh_ignores_unverified_identity_claims(self) -> None:
+        with self.assertRaises(AuthConfigurationError):
+            super().test_refresh_ignores_unverified_identity_claims()
 
     def test_get_auth_token_uses_real_refresh_token(self) -> None:
         with self.assertRaises(AuthConfigurationError):

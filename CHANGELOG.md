@@ -7,8 +7,22 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- Keep a fixed-provider OpenID identity inside the provider's own namespace, so a
+  delegated identifier cannot be stored as the user's UID (Ubuntu One), and read
+  Steam's account ID from the parsed URL path instead of the raw string. Ubuntu One
+  accounts stored under a delegated URL no longer match the new UID; find `uid`
+  values that do not start with the provider prefix and re-link those accounts.
+
 ### Added
 
+- Add the AnyOAuth OAuth 2.0 backend (`anyoauth`) for Google, GitHub and
+  passwordless email sign-in using PKCE S256. Configure
+  `SOCIAL_AUTH_ANYOAUTH_KEY`, `SOCIAL_AUTH_ANYOAUTH_SECRET`, and optionally
+  `SOCIAL_AUTH_ANYOAUTH_BASE_URL` and `SOCIAL_AUTH_ANYOAUTH_PROVIDER`. A custom
+  base URL must use HTTPS; plain HTTP is accepted only for loopback local
+  development (`localhost`, `127.0.0.1`, `::1`).
 - Identify OpenID Connect UserInfo subject mismatches with `claim="sub"` and
   `context["reason"]="userinfo_subject_mismatch"` on authentication errors.
 - `microsoft-graph` supports PKCE (RFC 7636) through the shared PKCE
@@ -17,16 +31,59 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   exchange, so an intercepted authorization code cannot be redeemed without the
   verifier. `PKCE_CODE_CHALLENGE_METHOD` selects `S256` (default) or `plain`.
   PKCE is off by default, so existing deployments are unchanged.
+- Support `private_key_jwt` and `client_secret_jwt` client authentication for
+  logins and token refreshes in OpenID Connect backends. Select the method with
+  `TOKEN_ENDPOINT_AUTH_METHOD`; `private_key_jwt` also requires
+  `TOKEN_ENDPOINT_AUTH_PRIVATE_KEY`. The key ID, audience, signing algorithm, and
+  lifetime of the assertion are configurable.
+- Support public clients in OpenID Connect backends with
+  `TOKEN_ENDPOINT_AUTH_METHOD` set to `none`. This method now requires
+  `USE_PKCE`.
 
 ### Fixed
 
+- Authenticate OAuth2 and OpenID Connect token refreshes in the same way as the
+  code exchange. Backends that use HTTP Basic to log in now also use it to
+  refresh, instead of sending the client credentials in the request body. Set
+  `TOKEN_ENDPOINT_AUTH_METHOD` to `client_secret_post` for OpenID Connect
+  clients registered for that method.
+  Besides OpenID Connect backends, this affects Bitbucket and Twitter OAuth2,
+  which move the credentials from the body to HTTP Basic; Lyft, which previously
+  sent none; and Reddit, which no longer repeats them in the body.
+  OpenID Connect discovery failures while choosing the method are reported with
+  `stage="refresh"`.
+- Preserve repeated and blank query parameters already present in a URL
+  when `url_add_parameters` adds new parameters, instead of keeping only
+  the first value of each parameter and dropping blank ones.
+- Form-encode OAuth2 client IDs and secrets before HTTP Basic authentication
+  so token requests handle spaces and reserved characters correctly.
+- Cache falsy return values from the `cache` decorator for the full TTL and
+  use them as the fallback when a later refresh fails, instead of refetching
+  on every call.
+- Reject a configured client secret or private key in OpenID Connect backends
+  when `TOKEN_ENDPOINT_AUTH_METHOD` is `none`, instead of sending the secret.
+- Reject an unknown `TOKEN_ENDPOINT_AUTH_METHOD` in OpenID Connect backends,
+  instead of sending the client secret in the request body.
 - Honor the `OIDC_ENDPOINT` setting in the Fence backend, so
   `SOCIAL_AUTH_FENCE_OIDC_ENDPOINT` moves its authorization, token and
   discovery URLs. An empty endpoint now raises a missing-setting error.
 - Honor GitLab's `confirmed_at` in allowlist checks, so an address the provider
   has not confirmed cannot satisfy an email or domain allowlist.
+- Exclude Azure AD B2C's shared placeholder subjects from the legacy identifier
+  lookup, so an association stored under one cannot be selected for migration.
 - Report a Monzo profile without an account description as a response error
   instead of failing the pipeline with `IndexError` or `KeyError`.
+- Report an Eventbrite profile without a primary address as a response error
+  instead of failing the pipeline with `StopIteration` or `KeyError`.
+- Report a Yammer profile without a usable contact address as a response error
+  instead of failing the pipeline with `IndexError` or `KeyError`.
+
+### Security
+
+- Validate the identity metadata returned by an Azure AD token refresh. A
+  refreshed `id_token` is verified before it is stored, a refresh that names a
+  different `sub`, `oid` or `tid` is refused, and identity values that arrive
+  without a verified token no longer replace the identity validated at sign-in.
 
 ## [7.4.0](https://github.com/python-social-auth/social-core/releases/tag/7.4.0) - 2026-12-10
 
