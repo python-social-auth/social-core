@@ -4,7 +4,7 @@ requires = ["setuptools>=78.0.2"]
 
 [dependency-groups]
 dev = [
-  "coverage==7.18.0",
+  "coverage==7.18.1",
   "flake8==7.5.0",
   "pytest-cov==7.1.0",
   "pytest-github-actions-annotate-failures==0.4.3",
@@ -23,15 +23,15 @@ package-lint = [
   "twine==7.0.0"
 ]
 pylint = [
-  "pylint==4.2.0"
+  "pylint==4.2.1"
 ]
 types = [
-  "mypy==2.4.1",
+  "mypy==2.5.0",
   "pyright==1.1.414",
   "ty==1.5.0",
-  "types-defusedxml==0.7.0.20260504",
+  "types-defusedxml==0.7.0.20261226",
   "types-lxml==2026.2.16",
-  "types-oauthlib==4.0.1.20261217",
+  "types-oauthlib==4.0.1.20261230",
   "types-requests-oauthlib==2.0.0.20261006",
   "types-requests==2.33.0.20261030"
 ]
@@ -85,9 +85,9 @@ allpy3 = [
 # This is present until pip implements supports for PEP 735
 # see https://github.com/pypa/pip/issues/12963
 dev = [
-  "coverage==7.18.0",
+  "coverage==7.18.1",
   "flake8==7.5.0",
-  "mypy==2.4.1",
+  "mypy==2.5.0",
   "pyright==1.1.414",
   "pytest-cov==7.1.0",
   "pytest-github-actions-annotate-failures==0.4.3",
@@ -96,9 +96,9 @@ dev = [
   "pytest==9.2.0",
   "responses==0.26.3",
   "ty==1.5.0",
-  "types-defusedxml==0.7.0.20260504",
+  "types-defusedxml==0.7.0.20261226",
   "types-lxml==2026.2.16",
-  "types-oauthlib==4.0.1.20261217",
+  "types-oauthlib==4.0.1.20261230",
   "types-requests-oauthlib==2.0.0.20261006",
   "types-requests==2.33.0.20261030"
 ]

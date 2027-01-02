@@ -81,6 +81,22 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
     SOCIAL_AUTH_OIDC_KEY = '<client_id>'
     SOCIAL_AUTH_OIDC_SECRET = '<client_secret>'
     SOCIAL_AUTH_OIDC_USE_PKCE = True  # optional, enables PKCE for this backend
+
+    To authenticate with a signed JWT instead of the client secret, replace
+    SOCIAL_AUTH_OIDC_SECRET with:
+
+    SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_METHOD = 'private_key_jwt'
+    SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_PRIVATE_KEY = '<private key in PEM format>'
+
+    The other methods are 'client_secret_basic', 'client_secret_post',
+    'client_secret_jwt' (sends an HMAC made with the secret, not the secret) and
+    'none' (public clients, which must also enable PKCE). These settings are
+    optional for the JWT methods:
+
+    SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_KEY_ID = '<key id>'
+    SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_AUDIENCE = '<audience>'  # default: the issuer
+    SOCIAL_AUTH_OIDC_TOKEN_ENDPOINT_AUTH_SIGNING_ALG = 'ES256'  # default: RS256, or HS256 with the secret
+    SOCIAL_AUTH_OIDC_CLIENT_ASSERTION_LIFETIME = 300  # seconds
     """
 
     name = "oidc"
@@ -89,6 +105,7 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
     OIDC_ENDPOINT: str | None = None
     ID_TOKEN_MAX_AGE = 600
     NONCE_LIFETIME = 1800
+    CLIENT_ASSERTION_LIFETIME = 300  # seconds
     USE_NONCE = True
     DEFAULT_SCOPE = ["openid", "profile", "email"]
     EXTRA_DATA = ["id_token", "refresh_token", ("sub", "id")]
@@ -305,6 +322,126 @@ class OpenIdConnectAuth(OIDCDiscoveryMixin[ResponseT_co], BaseOAuth2PKCE[Respons
             error.stage = "token_exchange"
             raise
         return not methods or "client_secret_basic" in methods
+
+    def replace_client_secret_with_client_assertion(
+        self, params: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Replace the client secret with an assertion, or nothing for public clients."""
+        method = self.setting(
+            "TOKEN_ENDPOINT_AUTH_METHOD", self.TOKEN_ENDPOINT_AUTH_METHOD
+        )  # authentication method set by the client
+        if method == "private_key_jwt":
+            key_setting = "TOKEN_ENDPOINT_AUTH_PRIVATE_KEY"
+            private_key = cast("str", self.setting(key_setting))
+            credentials = self.client_assertion_params(
+                key_setting, private_key, "RS256"
+            )
+        elif method == "client_secret_jwt":
+            _, client_secret = self.get_key_and_secret()
+            credentials = self.client_assertion_params("SECRET", client_secret, "HS256")
+        elif method == "none":
+            if not self.setting("USE_PKCE", default=self.DEFAULT_USE_PKCE):
+                raise AuthConfigurationError(
+                    self, parameter="USE_PKCE", code="invalid_setting"
+                )
+            for forbidden_setting in ("TOKEN_ENDPOINT_AUTH_PRIVATE_KEY", "SECRET"):
+                if self.setting(forbidden_setting):
+                    raise AuthConfigurationError(
+                        self, parameter=forbidden_setting, code="invalid_setting"
+                    )
+            credentials = {}
+        else:
+            if method and method not in ("client_secret_basic", "client_secret_post"):
+                raise AuthConfigurationError(
+                    self, parameter="TOKEN_ENDPOINT_AUTH_METHOD", code="invalid_setting"
+                )
+            return params
+        params.pop("client_secret", None)  # these methods never send the secret
+        return {**params, **credentials}
+
+    def client_assertion_params(
+        self, key_setting: str, key: str, fallback_algorithm: str
+    ) -> dict[str, str]:
+        """Return the parameters that authenticate the client with a signature or HMAC."""
+        if not key:
+            raise AuthConfigurationError(
+                self, parameter=key_setting, code="missing_setting"
+            )
+        lifetime = self.setting(
+            "CLIENT_ASSERTION_LIFETIME", self.CLIENT_ASSERTION_LIFETIME
+        )
+        if isinstance(lifetime, bool) or not isinstance(lifetime, int) or lifetime <= 0:
+            raise AuthConfigurationError(
+                self, parameter="CLIENT_ASSERTION_LIFETIME", code="invalid_setting"
+            )
+        key_id = self.setting("TOKEN_ENDPOINT_AUTH_KEY_ID")  # client key label
+        client_id, _ = self.get_key_and_secret()
+        audience = (
+            self.setting("TOKEN_ENDPOINT_AUTH_AUDIENCE") or self.id_token_issuer()
+        )
+        algorithm = (
+            self.setting("TOKEN_ENDPOINT_AUTH_SIGNING_ALG") or fallback_algorithm
+        )
+        for name, value in (
+            ("KEY", client_id),
+            ("TOKEN_ENDPOINT_AUTH_KEY_ID", key_id or ""),
+            ("TOKEN_ENDPOINT_AUTH_AUDIENCE", audience),
+            ("TOKEN_ENDPOINT_AUTH_SIGNING_ALG", algorithm),
+        ):
+            if not isinstance(value, str):
+                raise AuthConfigurationError(
+                    self, parameter=name, code="invalid_setting"
+                )
+        now = int(_time())
+        # https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication
+        claims = {
+            "iss": client_id,  # issuer
+            "sub": client_id,  # subject
+            "aud": audience,  # audience (identity provider)
+            "jti": self.strategy.random_string(32),  # JWT ID
+            "exp": now + lifetime,  # expiration time
+            "iat": now,  # issued at
+        }
+        try:
+            assertion = jwt.encode(
+                claims,
+                key,
+                algorithm=algorithm,
+                headers={"kid": key_id} if key_id else None,
+            )
+        except NotImplementedError as error:
+            raise AuthConfigurationError(
+                self,
+                parameter="TOKEN_ENDPOINT_AUTH_SIGNING_ALG",
+                code="invalid_setting",
+            ) from error
+        except (AttributeError, PyJWTError, TypeError, ValueError) as error:
+            raise AuthConfigurationError(
+                self, parameter=key_setting, code="invalid_setting"
+            ) from error
+        return {
+            "client_assertion": assertion,
+            "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+        }
+
+    def auth_complete_params(self, state: str | None = None) -> dict[str, Any]:
+        """Return the token request parameters, including client authentication."""
+        params = super().auth_complete_params(state)
+        try:
+            return self.replace_client_secret_with_client_assertion(params)
+        except SocialAuthBaseException as error:
+            error.stage = "token_exchange"
+            raise
+
+    def refresh_token_params(self, token: str, *args, **kwargs) -> dict[str, Any]:
+        """Return the refresh request parameters, including client authentication."""
+        try:
+            return self.replace_client_secret_with_client_assertion(
+                super().refresh_token_params(token, *args, **kwargs)
+            )
+        except SocialAuthBaseException as error:
+            error.stage = "refresh"
+            raise
 
     def oidc_endpoint(self) -> str:
         return cast("str", self.setting("OIDC_ENDPOINT", self.OIDC_ENDPOINT))
