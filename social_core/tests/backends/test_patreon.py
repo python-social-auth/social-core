@@ -1,5 +1,9 @@
 import json
 
+import responses
+
+from social_core.exceptions import AuthResponseError
+
 from .oauth import BaseAuthUrlTestMixin, OAuth2Test
 
 
@@ -63,3 +67,49 @@ class PatreonOAuth2Test(OAuth2Test, BaseAuthUrlTestMixin):
 
     def test_partial_pipeline(self) -> None:
         self.do_partial_pipeline()
+
+
+class PatreonResponseShapeTest(PatreonOAuth2Test):
+    """A response without the expected wrapper fails cleanly."""
+
+    def test_identity_without_data_raises_response_error(self):
+        responses.add(
+            responses.GET,
+            self.user_data_url,
+            status=200,
+            body=json.dumps({"errors": [{"code": 1, "detail": "Unauthorized"}]}),
+        )
+        with self.assertRaises(AuthResponseError) as ctx:
+            self.backend.user_data("foobar")
+        self.assertEqual(ctx.exception.claim, "data")
+        self.assertEqual(ctx.exception.code, "missing_claim")
+
+    def test_identity_with_data_returns_it(self):
+        responses.add(
+            responses.GET,
+            self.user_data_url,
+            status=200,
+            body=json.dumps({"data": {"type": "user", "id": "123456"}}),
+        )
+        self.assertEqual(
+            self.backend.user_data("foobar"), {"type": "user", "id": "123456"}
+        )
+
+    def test_user_without_attributes_raises_response_error(self):
+        with self.assertRaises(AuthResponseError) as ctx:
+            self.backend.get_user_details({"type": "user", "id": "123456"})
+        self.assertEqual(ctx.exception.claim, "attributes")
+        self.assertEqual(ctx.exception.code, "missing_claim")
+
+    def test_attributes_that_are_not_a_mapping_raise_response_error(self):
+        with self.assertRaises(AuthResponseError) as ctx:
+            self.backend.get_user_details({"attributes": "not-a-dict"})
+        self.assertEqual(ctx.exception.claim, "attributes")
+
+    def test_user_details_come_from_the_attributes(self):
+        details = self.backend.get_user_details(
+            {"attributes": {"full_name": "A B", "email": "a@example.com"}}
+        )
+        self.assertEqual(details["fullname"], "A B")
+        self.assertEqual(details["username"], "A B")
+        self.assertEqual(details["email"], "a@example.com")
