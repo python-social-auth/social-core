@@ -36,6 +36,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Fixed
 
+- Preserve repeated and blank query parameters already present in a URL
+  when `url_add_parameters` adds new parameters, instead of keeping only
+  the first value of each parameter and dropping blank ones.
 - Cache falsy return values from the `cache` decorator for the full TTL and
   use them as the fallback when a later refresh fails, instead of refetching
   on every call.
