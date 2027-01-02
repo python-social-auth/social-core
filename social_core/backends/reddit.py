@@ -57,5 +57,5 @@ class RedditOAuth2(BaseOAuth2[ResponseT_co]):
         )
         return params
 
-    def auth_complete_credentials(self):
-        return self.get_key_and_secret()
+    def auth_complete_credentials(self) -> tuple[str, str]:
+        return self._basic_auth_credentials()

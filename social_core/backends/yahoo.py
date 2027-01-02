@@ -91,7 +91,7 @@ class YahooOAuth2(BaseOAuth2[ResponseT_co]):
         }
 
     def refresh_token_auth(self) -> AuthBase | None:
-        return HTTPBasicAuth(*self.get_key_and_secret())
+        return HTTPBasicAuth(*self._basic_auth_credentials())
 
     def auth_complete_params(self, state=None):
         return {

@@ -46,6 +46,11 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   sent none; and Reddit, which no longer repeats them in the body.
   OpenID Connect discovery failures while choosing the method are reported with
   `stage="refresh"`.
+- Preserve repeated and blank query parameters already present in a URL
+  when `url_add_parameters` adds new parameters, instead of keeping only
+  the first value of each parameter and dropping blank ones.
+- Form-encode OAuth2 client IDs and secrets before HTTP Basic authentication
+  so token requests handle spaces and reserved characters correctly.
 - Cache falsy return values from the `cache` decorator for the full TTL and
   use them as the fallback when a later refresh fails, instead of refetching
   on every call.

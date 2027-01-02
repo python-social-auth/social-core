@@ -426,6 +426,15 @@ class UrlAddParametersTest(unittest.TestCase):
             f"{self.url}&redirect_uri=https%3A%2F%2Fmyapp.com%2Fa+b",
         )
 
+    def test_repeated_and_blank_parameters_are_preserved(self) -> None:
+        self.assertEqual(
+            url_add_parameters(
+                "https://provider.example/authorize?tag=a&tag=b&empty=",
+                {"page": "2"},
+            ),
+            "https://provider.example/authorize?tag=a&tag=b&empty=&page=2",
+        )
+
     def test_unquoted_query(self) -> None:
         self.assertEqual(
             url_add_parameters(

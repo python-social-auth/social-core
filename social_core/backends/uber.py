@@ -18,8 +18,8 @@ class UberOAuth2(BaseOAuth2[ResponseT_co]):
     AUTHORIZATION_URL = "https://login.uber.com/oauth/authorize"
     ACCESS_TOKEN_URL = "https://login.uber.com/oauth/token"
 
-    def auth_complete_credentials(self):
-        return self.get_key_and_secret()
+    def auth_complete_credentials(self) -> tuple[str, str]:
+        return self._basic_auth_credentials()
 
     def refresh_token_auth(self) -> None:
         """Uber documents the client credentials in the body for refreshes."""
